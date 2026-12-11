@@ -258,6 +258,7 @@ export default function HomeScreen() {
             ) : selectedEvent && !navigationActive ? (
               <View style={styles.detailsOverlay}>
                 <EventDetails
+                  key={selectedEvent.id}
                   event={selectedEvent}
                   onDismiss={dismissEvent}
                   onGetEta={calculateEta}

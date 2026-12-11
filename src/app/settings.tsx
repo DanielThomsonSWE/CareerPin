@@ -1,4 +1,4 @@
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
@@ -6,9 +6,11 @@ import type { ReactNode } from 'react';
 import { radii, spacing, typeScale } from '../utils/design';
 import { useAppTheme } from '../utils/theme';
 import { useViewportLayout } from '../utils/useViewportLayout';
+import { useAttendanceExperiment } from '../utils/experiments';
 
 export default function SettingsScreen() {
   const { colors, mode, setMode } = useAppTheme();
+  const { attendanceVariant, setAttendanceVariant } = useAttendanceExperiment();
   const { height, width, onLayout } = useViewportLayout();
   const isDesktopWeb = Platform.OS === 'web' && width > 600;
   const desktopHeight = height > 0 ? Math.min(height - 48, 876) : 876;
@@ -31,6 +33,22 @@ export default function SettingsScreen() {
             </SettingsSection>
             <SettingsSection colors={colors} title="Notifications">
               <SettingRow colors={colors} label="Event reminders" detail="Recruiting event alerts" onPress={() => comingSoon('Notifications')} />
+            </SettingsSection>
+            <SettingsSection colors={colors} title="A/B testing">
+              <View style={[styles.card, styles.experimentCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <View style={styles.rowCopy}>
+                  <Text style={[styles.rowLabel, { color: colors.text }]}>Attendance check</Text>
+                  <Text style={[styles.rowDetail, { color: colors.textMuted }]}>Choose how CareerPin asks eventgoers to confirm attendance.</Text>
+                  <Text style={[styles.variantLabel, { color: colors.accent }]}>Version {attendanceVariant === 'button' ? 'A · “I’m here” button' : 'B · “Are you here?” prompt'}</Text>
+                </View>
+                <Switch
+                  accessibilityLabel="Toggle attendance check version"
+                  ios_backgroundColor={colors.surfaceMuted}
+                  onValueChange={(enabled) => setAttendanceVariant(enabled ? 'prompt' : 'button')}
+                  trackColor={{ false: colors.border, true: colors.accent }}
+                  value={attendanceVariant === 'prompt'}
+                />
+              </View>
             </SettingsSection>
             <SettingsSection colors={colors} title="Appearance & Display">
               <View style={[styles.card, styles.appearanceCard, { backgroundColor: colors.surface, borderColor: colors.border }]}> 
@@ -83,9 +101,11 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: typeScale.caption, fontWeight: '800', letterSpacing: 0.7, marginBottom: spacing.sm, textTransform: 'uppercase' },
   card: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', marginBottom: spacing.sm, minHeight: 62, paddingHorizontal: spacing.md, paddingVertical: 11 },
   appearanceCard: { alignItems: 'stretch', flexDirection: 'column' },
+  experimentCard: { alignItems: 'center' },
   rowCopy: { flex: 1 },
   rowLabel: { fontSize: typeScale.body, fontWeight: '800' },
   rowDetail: { fontSize: typeScale.bodySmall, marginTop: spacing.xs },
+  variantLabel: { fontSize: typeScale.caption, fontWeight: '800', marginTop: spacing.sm },
   chevron: { fontSize: 24, marginLeft: 10 },
   themeRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   themeButton: { borderRadius: radii.sm, borderWidth: 1, flex: 1, paddingVertical: spacing.sm },
