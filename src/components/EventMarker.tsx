@@ -3,6 +3,7 @@ import { Marker } from 'react-native-maps';
 
 import { Event, hasValidCoordinates } from '../types/event';
 import { getBrandColor, getBrandMark } from '../utils/brand';
+import { getCompanyLogo } from '../utils/companyLogos';
 
 type EventMarkerProps = {
   event: Event;
@@ -16,6 +17,7 @@ export function EventMarker({ event, selected = false, onPress }: EventMarkerPro
   }
 
   const brandColor = getBrandColor(event.company);
+  const logo = getCompanyLogo(event);
 
   return (
     <Marker
@@ -28,8 +30,8 @@ export function EventMarker({ event, selected = false, onPress }: EventMarkerPro
       <View style={styles.pinWrap}>
         <View style={[styles.pinTail, { backgroundColor: brandColor }]} />
         <View style={[styles.pin, { backgroundColor: brandColor }, selected && styles.selectedPin]}>
-          {event.logoUrl ? (
-            <Image source={{ uri: event.logoUrl }} style={styles.logo} />
+          {logo ? (
+            <Image source={logo} style={[styles.logo, selected && styles.selectedLogo]} />
           ) : (
             <Text style={styles.pinText}>{getBrandMark(event.company)}</Text>
           )}
@@ -81,8 +83,9 @@ const styles = StyleSheet.create({
   },
   logo: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 11,
-    height: 22,
-    width: 22,
+    borderRadius: 14,
+    height: 28,
+    width: 28,
   },
+  selectedLogo: { borderRadius: 16, height: 32, width: 32 },
 });

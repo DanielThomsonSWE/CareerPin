@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as Location from 'expo-location';
 import {
-  ActivityIndicator,
+  Animated,
   FlatList,
   Keyboard,
   Pressable,
-  SafeAreaView,
-  ScrollView,
+  Platform,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import CampusMap from '../components/CampusMap';
 import { EventCard } from '../components/EventCard';
@@ -19,18 +19,31 @@ import { EventDetails } from '../components/EventDetails';
 import { getEvents } from '../services/eventService';
 import { getRoute, RouteSummary, TravelMode } from '../services/routingService';
 import { Event, hasValidCoordinates } from '../types/event';
-import { isUpcoming } from '../utils/date';
+import { radii, spacing } from '../utils/design';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { TIME_WINDOWS, type TimeWindow } from '../utils/eventFilters';
 import { useAppTheme, type ThemeColors } from '../utils/theme';
+import { useViewportLayout } from '../utils/useViewportLayout';
 
 type ViewMode = 'map' | 'list';
-type FilterKind = 'industry' | 'major';
 
 export default function HomeScreen() {
-  const { colors, mode, toggle } = useAppTheme();
+  const { colors, mode } = useAppTheme();
+  const params = useLocalSearchParams<{ industry?: string; major?: string; time?: string; tags?: string; view?: string }>();
+  const paramValue = (value?: string | string[]) => typeof value === 'string' ? value : '';
+  const selectedIndustry = paramValue(params.industry);
+  const selectedMajor = paramValue(params.major);
+  const timeWindow = (paramValue(params.time) as TimeWindow) || '';
+  const selectedTags = paramValue(params.tags).split('|').filter(Boolean);
+  const { height, width, onLayout } = useViewportLayout();
+  const isDesktopWeb = Platform.OS === 'web' && width > 600;
+  const desktopHeight = height > 0 ? Math.min(height - 48, 876) : 876;
   const [events, setEvents] = useState<Event[]>([]);
+  const [currentTime] = useState(() => Date.now());
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [searchText, setSearchText] = useState('');
-  const [viewMode, setViewMode] = useState<ViewMode>('map');
+  const [searchActive, setSearchActive] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>(params.view === 'list' ? 'list' : 'map');
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [route, setRoute] = useState<RouteSummary | null>(null);
@@ -39,11 +52,14 @@ export default function HomeScreen() {
   const [showUserLocation, setShowUserLocation] = useState(false);
   const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [navigationActive, setNavigationActive] = useState(false);
-  const [selectedIndustry, setSelectedIndustry] = useState('');
-  const [selectedMajor, setSelectedMajor] = useState('');
-  const [openFilter, setOpenFilter] = useState<FilterKind | null>(null);
 
-  useEffect(() => {
+  const stopNavigation = useCallback(() => {
+    setNavigationActive(false);
+    setRoute(null);
+    setRouteError(null);
+  }, []);
+
+  useFocusEffect(useCallback(() => {
     let isMounted = true;
 
     getEvents()
@@ -67,27 +83,29 @@ export default function HomeScreen() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, []));
 
   const visibleEvents = useMemo(() => {
     const query = searchText.trim().toLowerCase();
 
+    const isPastYear = timeWindow === 'pastYear';
+    const cutoff = timeWindow && !isPastYear ? currentTime + TIME_WINDOWS[timeWindow] : Infinity;
+    const floor = isPastYear ? currentTime - TIME_WINDOWS.pastYear : currentTime;
+
     return events
-      .filter((event) => isUpcoming(event.startTime))
+      .filter((event) => {
+        const start = new Date(event.startTime).getTime();
+        const end = new Date(event.endTime).getTime();
+        return isPastYear ? end >= floor && start <= currentTime : end >= currentTime && start <= cutoff;
+      })
       .filter((event) => !query || event.company.toLowerCase().includes(query))
       .filter((event) => !selectedIndustry || event.industries?.includes(selectedIndustry))
       .filter((event) => !selectedMajor || event.majors?.includes(selectedMajor))
+      .filter((event) => !selectedTags.length || selectedTags.some((tag) => event.tags?.includes(tag)))
       .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
-  }, [events, searchText, selectedIndustry, selectedMajor]);
+  }, [currentTime, events, searchText, selectedIndustry, selectedMajor, selectedTags, timeWindow]);
 
-  const industryOptions = useMemo(
-    () => [...new Set(events.flatMap((event) => event.industries ?? []))].sort(),
-    [events],
-  );
-  const majorOptions = useMemo(
-    () => [...new Set(events.flatMap((event) => event.majors ?? []))].sort(),
-    [events],
-  );
+  const activeFilterCount = [selectedIndustry, selectedMajor, timeWindow, selectedTags.length ? 'tags' : ''].filter(Boolean).length;
 
   const mappableEvents = useMemo(
     () => visibleEvents.filter(hasValidCoordinates),
@@ -102,6 +120,11 @@ export default function HomeScreen() {
     setViewMode('map');
     Keyboard.dismiss();
   }, []);
+
+  const dismissEvent = useCallback(() => {
+    setSelectedEvent(null);
+    stopNavigation();
+  }, [stopNavigation]);
 
   const calculateEta = useCallback(async (travelMode: TravelMode) => {
     if (!selectedEvent || !hasValidCoordinates(selectedEvent)) return;
@@ -142,19 +165,65 @@ export default function HomeScreen() {
     return () => subscription?.remove();
   }, [navigationActive]);
 
+  const searchBar = (
+    <View style={styles.searchRow}>
+      <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}> 
+        {searchActive ? (
+          <Pressable accessibilityLabel="Exit search" onPress={() => { Keyboard.dismiss(); setSearchActive(false); }} style={({ pressed }) => [styles.searchBackButton, pressed && styles.pressed]}>
+            <Text style={[styles.searchBackArrow, { color: colors.text }]}>‹</Text>
+          </Pressable>
+        ) : <Text style={[styles.searchIcon, { color: colors.textSecondary }]}>⌕</Text>}
+        <TextInput
+          accessibilityLabel="Search by company"
+          autoCapitalize="none"
+          onChangeText={setSearchText}
+          onFocus={() => setSearchActive(true)}
+          onBlur={() => setSearchActive(false)}
+          onSubmitEditing={Keyboard.dismiss}
+          placeholder="Search companies"
+          placeholderTextColor={colors.textMuted}
+          returnKeyType="search"
+          style={[styles.searchInput, { color: colors.text }]}
+          value={searchText}
+        />
+        {searchText ? (
+          <Pressable onPress={() => setSearchText('')} style={({ pressed }) => pressed && styles.pressed}>
+            <Text style={[styles.clearSearch, { color: colors.textMuted }]}>×</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <View style={styles.searchActions}>
+        <Pressable
+          accessibilityLabel="Open account and settings"
+          accessibilityRole="button"
+          onPress={() => router.push('/settings')}
+          style={({ pressed }) => [styles.accountButton, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && styles.pressed]}
+        >
+          <Text style={[styles.accountGear, { color: colors.text }]}>⚙︎</Text>
+        </Pressable>
+        <Pressable
+          accessibilityLabel="Open filters"
+          accessibilityRole="button"
+          onPress={() => router.push({ pathname: '/filters', params: { industry: selectedIndustry, major: selectedMajor, time: timeWindow, tags: selectedTags.join('|'), view: viewMode } })}
+          style={({ pressed }) => [styles.filterAction, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && styles.pressed]}
+        >
+          <View accessibilityLabel="Filter" style={styles.filterIcon}>
+            <View style={[styles.funnelTop, { borderTopColor: colors.text }]} />
+            <View style={[styles.funnelStem, { backgroundColor: colors.text }]} />
+          </View>
+          {activeFilterCount ? <View style={[styles.filterCountBadge, { backgroundColor: colors.accent }]}><Text style={styles.filterCountText}>{activeFilterCount}</Text></View> : null}
+        </Pressable>
+      </View>
+    </View>
+  );
+
   if (isLoading) {
-    return (
-      <SafeAreaView style={[styles.centerState, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.accent} size="large" />
-        <Text style={[styles.stateTitle, { color: colors.text }]}>Loading campus events</Text>
-        <Text style={[styles.stateBody, { color: colors.textMuted }]}>Getting the latest recruiting opportunities ready.</Text>
-      </SafeAreaView>
-    );
+    return <LoadingState colors={colors} />;
   }
 
   if (loadError) {
     return (
-      <SafeAreaView style={[styles.centerState, { backgroundColor: colors.background }]}>
+      <SafeAreaView edges={[]} style={[styles.centerState, { backgroundColor: colors.background }]}> 
         <Text style={[styles.stateIcon, { backgroundColor: colors.dangerSoft, color: mode === 'light' ? '#D65E45' : '#FF9E88' }]}>!</Text>
         <Text style={[styles.stateTitle, { color: colors.text }]}>Something went wrong</Text>
         <Text style={[styles.stateBody, { color: colors.textMuted }]}>{loadError}</Text>
@@ -163,117 +232,24 @@ export default function HomeScreen() {
   }
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}> 
-      <View style={styles.topBar}>
-        <View>
-          <Text style={[styles.eyebrow, { color: colors.textMuted }]}>GEORGIA TECH</Text>
-        </View>
-        <View style={[styles.logoMark, { backgroundColor: colors.accent }]}> 
-          <Text style={styles.logoText}>CP</Text>
-        </View>
-      </View>
-
-      <View style={styles.searchRow}>
-        <View style={[styles.searchBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text style={[styles.searchIcon, { color: colors.textSecondary }]}>⌕</Text>
-          <TextInput
-            accessibilityLabel="Search by company"
-            autoCapitalize="none"
-            onChangeText={setSearchText}
-            onSubmitEditing={Keyboard.dismiss}
-            placeholder="Search by company"
-            placeholderTextColor={colors.textMuted}
-            returnKeyType="search"
-            style={[styles.searchInput, { color: colors.text }]}
-            value={searchText}
-          />
-          {searchText ? (
-            <Pressable onPress={() => setSearchText('')}>
-              <Text style={[styles.clearSearch, { color: colors.textMuted }]}>×</Text>
-            </Pressable>
-          ) : null}
-        </View>
-        <Pressable
-          accessibilityLabel={`Switch to ${mode === 'dark' ? 'light' : 'dark'} mode`}
-          accessibilityRole="button"
-          onPress={toggle}
-          style={[styles.filterButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
-        >
-          <Text style={[styles.filterText, { color: colors.textSecondary }]}>{mode === 'dark' ? '☀ Light' : '☾ Dark'}</Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.filterRow}>
-        {(['industry', 'major'] as FilterKind[]).map((kind) => {
-          const value = kind === 'industry' ? selectedIndustry : selectedMajor;
-          const label = kind === 'industry' ? 'Industry' : 'Major';
-          return (
-            <Pressable
-              key={kind}
-              onPress={() => setOpenFilter((current) => current === kind ? null : kind)}
-              style={[styles.filterChip, { borderColor: colors.border }, value && { backgroundColor: colors.accentSoft, borderColor: colors.accent }]}
-            >
-              <Text style={[styles.filterChipText, { color: colors.textSecondary }, value && { color: colors.accent }]}>
-                {value || `Filter by ${label}`}
-              </Text>
-              <Text style={[styles.filterChevron, { color: colors.textMuted }]}>{openFilter === kind ? '⌃' : '⌄'}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      {openFilter ? (
-        <View style={[styles.filterMenu, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <ScrollView nestedScrollEnabled>
-            <Pressable
-              onPress={() => {
-                if (openFilter === 'industry') setSelectedIndustry('');
-                else setSelectedMajor('');
-                setOpenFilter(null);
-              }}
-              style={[styles.filterOption, { borderBottomColor: colors.divider }]}
-            >
-              <Text style={[styles.filterOptionText, { color: colors.text }]}>All {openFilter === 'industry' ? 'industries' : 'majors'}</Text>
-            </Pressable>
-            {(openFilter === 'industry' ? industryOptions : majorOptions).map((option) => (
-              <Pressable
-                key={option}
-                onPress={() => {
-                  if (openFilter === 'industry') setSelectedIndustry(option);
-                  else setSelectedMajor(option);
-                  setOpenFilter(null);
-                }}
-                style={[styles.filterOption, { borderBottomColor: colors.divider }]}
-              >
-                <Text style={[styles.filterOptionText, { color: colors.text }]}>{option}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-      ) : null}
-
-      <View style={[styles.viewToggle, { backgroundColor: colors.surfaceMuted }]}>
-        <Pressable onPress={() => setViewMode('map')} style={[styles.toggleOption, viewMode === 'map' && { backgroundColor: colors.surface }]}>
-          <Text style={[styles.toggleText, { color: colors.textMuted }, viewMode === 'map' && { color: colors.accent }]}>Map</Text>
-        </Pressable>
-        <Pressable onPress={() => setViewMode('list')} style={[styles.toggleOption, viewMode === 'list' && { backgroundColor: colors.surface }]}>
-          <Text style={[styles.toggleText, { color: colors.textMuted }, viewMode === 'list' && { color: colors.accent }]}>Events <Text style={[styles.countText, { color: colors.textMuted }]}>{visibleEvents.length}</Text></Text>
-        </Pressable>
-      </View>
-
+    <View onLayout={onLayout} style={[styles.webRoot, { backgroundColor: isDesktopWeb ? colors.surfaceMuted : colors.background }, isDesktopWeb && styles.desktopRoot]}>
+    <View style={[styles.shell, isDesktopWeb && styles.desktopShell, isDesktopWeb && { borderColor: mode === 'dark' ? '#3A5146' : '#D5E0D8', height: desktopHeight, width: 400 }]}> 
+    <SafeAreaView edges={[]} style={[styles.screen, { backgroundColor: colors.background }]}> 
       <View style={styles.content}>
         {viewMode === 'map' ? (
           <View style={styles.mapContainer}>
+            <View style={styles.floatingSearch}>{searchBar}</View>
             <CampusMap
               events={mappableEvents}
               onSelect={focusEvent}
-              routeCoordinates={route?.coordinates}
+              routeCoordinates={route?.coordinates ?? []}
               selectedEvent={selectedEvent}
               showUserLocation={showUserLocation}
               userLocation={userLocation}
               followUser={navigationActive}
-              onStopNavigation={() => setNavigationActive(false)}
+              onStopNavigation={stopNavigation}
             />
-            <View style={[styles.mapBadge, { backgroundColor: mode === 'light' ? 'rgba(255, 255, 255, 0.94)' : 'rgba(24, 36, 31, 0.94)' }]}>
+            <View style={[styles.mapBadge, { backgroundColor: colors.surface }]}> 
               <View style={styles.liveDot} />
               <Text style={[styles.mapBadgeText, { color: colors.textSecondary }]}>{mappableEvents.length} campus {mappableEvents.length === 1 ? 'pin' : 'pins'}</Text>
             </View>
@@ -283,7 +259,7 @@ export default function HomeScreen() {
               <View style={styles.detailsOverlay}>
                 <EventDetails
                   event={selectedEvent}
-                  onDismiss={() => setSelectedEvent(null)}
+                  onDismiss={dismissEvent}
                   onGetEta={calculateEta}
                   onToggleNavigation={() => setNavigationActive((active) => !active)}
                   navigationActive={navigationActive}
@@ -293,24 +269,49 @@ export default function HomeScreen() {
                 />
               </View>
             ) : (
-              <View style={[styles.mapHint, { backgroundColor: mode === 'light' ? 'rgba(24, 53, 42, 0.9)' : 'rgba(10, 20, 15, 0.92)' }]}>
-                <Text style={styles.mapHintText}>Tap a pin to explore an event</Text>
+              <View style={[styles.mapHint, { backgroundColor: colors.text }]}> 
+                <Text style={[styles.mapHintText, { color: colors.background }]}>Tap a pin to explore an event</Text>
               </View>
             )}
           </View>
         ) : (
-          <FlatList
-            contentContainerStyle={visibleEvents.length === 0 ? styles.emptyList : styles.listContent}
-            data={visibleEvents}
-            keyboardShouldPersistTaps="handled"
-            keyExtractor={(event) => event.id}
-            ListEmptyComponent={<EmptyState colors={colors} searchText={searchText} />}
-            renderItem={({ item }) => <EventCard event={item} onPress={focusEvent} />}
-            showsVerticalScrollIndicator={false}
-          />
+          <View style={styles.listView}>
+            <View style={styles.listSearch}>{searchBar}</View>
+            <FlatList
+              contentContainerStyle={visibleEvents.length === 0 ? styles.emptyList : styles.listContent}
+              data={visibleEvents}
+              keyboardShouldPersistTaps="handled"
+              keyExtractor={(event) => event.id}
+              ListHeaderComponent={<View style={styles.resultsHeader}><Text style={[styles.resultsCount, { color: colors.textMuted }]}>{visibleEvents.length} {visibleEvents.length === 1 ? 'event' : 'events'}</Text></View>}
+              ListEmptyComponent={<EmptyState colors={colors} searchText={searchText} />}
+              renderItem={({ item }) => <EventCard event={item} onPress={focusEvent} />}
+              showsVerticalScrollIndicator={false}
+            />
+          </View>
         )}
       </View>
+      <View style={[styles.bottomBar, { backgroundColor: colors.surface, borderTopColor: colors.divider }]}> 
+        <Pressable onPress={() => setViewMode('map')} style={({ pressed }) => [styles.bottomTab, viewMode === 'map' && { backgroundColor: colors.accentSoft }, pressed && styles.pressed]}>
+          <Text style={[styles.bottomTabIcon, { color: viewMode === 'map' ? colors.accent : colors.textMuted }]}>⌖</Text>
+          <Text style={[styles.bottomTabText, { color: viewMode === 'map' ? colors.accent : colors.textMuted }]}>Map</Text>
+        </Pressable>
+        <Pressable onPress={() => setViewMode('list')} style={({ pressed }) => [styles.bottomTab, viewMode === 'list' && { backgroundColor: colors.accentSoft }, pressed && styles.pressed]}>
+          <Text style={[styles.bottomTabIcon, { color: viewMode === 'list' ? colors.accent : colors.textMuted }]}>≡</Text>
+          <Text style={[styles.bottomTabText, { color: viewMode === 'list' ? colors.accent : colors.textMuted }]}>Events <Text style={styles.bottomTabCount}>{visibleEvents.length}</Text></Text>
+        </Pressable>
+        <Pressable
+          accessibilityLabel="Contribute an event"
+          accessibilityRole="button"
+          onPress={() => router.push('/contribute')}
+          style={({ pressed }) => [styles.bottomTab, pressed && styles.pressed]}
+        >
+          <Text style={[styles.bottomTabIcon, { color: colors.textMuted }]}>＋</Text>
+          <Text style={[styles.bottomTabText, { color: colors.textMuted }]}>Contribute</Text>
+        </Pressable>
+      </View>
     </SafeAreaView>
+    </View>
+    </View>
   );
 }
 
@@ -320,84 +321,119 @@ function EmptyState({ colors, compact = false, searchText }: { colors: ThemeColo
       <Text style={[styles.emptyIcon, { color: colors.textMuted }]}>⌖</Text>
       <Text style={[styles.emptyTitle, { color: colors.text }]}>No events found</Text>
       <Text style={[styles.emptyBody, { color: colors.textMuted }]}>
-        {searchText ? 'Try another company name or clear your search.' : 'Try turning off the upcoming filter to see more events.'}
+        {searchText ? 'Try another company name or clear your search.' : 'Try widening your filters to see more events.'}
       </Text>
     </View>
   );
 }
 
+function LoadingState({ colors }: { colors: ThemeColors }) {
+  const [pulse] = useState(() => new Animated.Value(0.45));
+
+  useEffect(() => {
+    const animation = Animated.loop(Animated.sequence([
+      Animated.timing(pulse, { duration: 850, toValue: 0.9, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.timing(pulse, { duration: 850, toValue: 0.45, useNativeDriver: Platform.OS !== 'web' }),
+    ]));
+    animation.start();
+    return () => animation.stop();
+  }, [pulse]);
+
+  return (
+    <SafeAreaView edges={[]} style={[styles.loadingState, { backgroundColor: colors.background }]}> 
+      <View style={styles.loadingHeader}>
+        <Animated.View style={[styles.skeletonEyebrow, { backgroundColor: colors.surfaceMuted, opacity: pulse }]} />
+        <Animated.View style={[styles.skeletonLogo, { backgroundColor: colors.surfaceMuted, opacity: pulse }]} />
+      </View>
+      <Animated.View style={[styles.skeletonSearch, { backgroundColor: colors.surfaceMuted, opacity: pulse }]} />
+      <View style={[styles.skeletonMap, { backgroundColor: colors.surfaceMuted }]}>
+        <Animated.View style={[styles.skeletonMapLine, { backgroundColor: colors.surface, opacity: pulse }]} />
+        <Animated.View style={[styles.skeletonMapLineShort, { backgroundColor: colors.surface, opacity: pulse }]} />
+      </View>
+      <Text style={[styles.stateBody, { color: colors.textMuted }]}>Loading campus events…</Text>
+    </SafeAreaView>
+  );
+}
+
 const styles = StyleSheet.create({
+  webRoot: {
+    flex: 1,
+  },
+  desktopRoot: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  shell: {
+    flex: 1,
+    width: '100%',
+  },
+  desktopShell: {
+    alignSelf: 'center',
+    borderColor: '#D5E0D8',
+    borderRadius: 28,
+    borderWidth: 1,
+    elevation: 10,
+    flexBasis: 'auto',
+    flexGrow: 0,
+    flexShrink: 0,
+    overflow: 'hidden',
+    shadowColor: '#18352A',
+    shadowOpacity: 0.18,
+    shadowRadius: 22,
+  },
   screen: {
     backgroundColor: '#F7FAF8',
     flex: 1,
   },
-  topBar: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-    paddingTop: 8,
-  },
-  eyebrow: {
-    color: '#759087',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.2,
-  },
-  heading: {
-    color: '#18352A',
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: -0.4,
-    marginTop: 3,
-  },
-  logoMark: {
-    alignItems: 'center',
-    backgroundColor: '#2D6A4F',
-    borderRadius: 18,
-    height: 42,
-    justifyContent: 'center',
-    width: 42,
-  },
-  logoText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: -0.5,
-  },
+  accountButton: { alignItems: 'center', borderRadius: radii.pill, borderWidth: 1, height: 50, justifyContent: 'center', overflow: 'hidden', width: 50 },
+  accountGear: { fontSize: 36, lineHeight: 40 },
+  searchActions: { alignItems: 'center', gap: spacing.sm },
+  filterAction: { alignItems: 'center', borderRadius: radii.pill, borderWidth: 1, height: 50, justifyContent: 'center', position: 'relative', width: 50 },
   searchRow: {
-    alignItems: 'center',
+    alignItems: 'flex-start',
     flexDirection: 'row',
-    gap: 10,
-    paddingHorizontal: 20,
-    paddingTop: 18,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.xl,
+    paddingTop: 0,
   },
-  filterRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 20, paddingTop: 10 },
-  filterChip: { alignItems: 'center', borderColor: '#E1E9E3', borderRadius: 12, borderWidth: 1, flex: 1, flexDirection: 'row', justifyContent: 'space-between', minHeight: 40, paddingHorizontal: 11 },
-  filterChipActive: { backgroundColor: '#E8F2EB', borderColor: '#BFD8C6' },
-  filterChipText: { color: '#53665B', flex: 1, fontSize: 11, fontWeight: '700' },
-  filterChipTextActive: { color: '#2D6A4F' },
-  filterChevron: { color: '#759087', fontSize: 15, fontWeight: '800', marginLeft: 6 },
-  filterMenu: { backgroundColor: '#FFFFFF', borderColor: '#E1E9E3', borderRadius: 14, borderWidth: 1, elevation: 5, marginHorizontal: 20, marginTop: 8, maxHeight: 220, overflow: 'hidden', shadowColor: '#18352A', shadowOpacity: 0.12, shadowRadius: 8 },
-  filterOption: { borderBottomColor: '#EEF3EF', borderBottomWidth: 1, paddingHorizontal: 14, paddingVertical: 11 },
-  filterOptionText: { color: '#2B4236', fontSize: 13, fontWeight: '600' },
+  floatingSearch: { left: 0, position: 'absolute', right: 0, top: 52, zIndex: 5 },
+  listSearch: { paddingBottom: spacing.sm, paddingTop: 52 },
+  listView: { flex: 1 },
+  bottomBar: { alignItems: 'center', borderTopWidth: 1, flexDirection: 'row', gap: spacing.sm, minHeight: 96, paddingBottom: spacing.xl, paddingHorizontal: spacing.md, paddingTop: spacing.sm },
+  bottomTab: { alignItems: 'center', borderRadius: radii.md, flex: 1, justifyContent: 'center', minHeight: 54 },
+  bottomTabIcon: { fontSize: 25, fontWeight: '800', lineHeight: 28 },
+  bottomTabText: { fontSize: 11, fontWeight: '800', marginTop: spacing.xs },
+  bottomTabCount: { fontSize: 10, fontWeight: '700' },
+  filterIcon: { alignItems: 'center', height: 22, justifyContent: 'flex-start', width: 22 },
+  funnelTop: { borderLeftColor: 'transparent', borderLeftWidth: 10, borderRightColor: 'transparent', borderRightWidth: 10, borderTopWidth: 12, height: 0, width: 0 },
+  funnelStem: { borderRadius: 1, height: 8, marginTop: -1, width: 3 },
+  filterCountBadge: { alignItems: 'center', borderRadius: radii.sm, height: 16, justifyContent: 'center', minWidth: 16, position: 'absolute', right: -4, top: -5 },
+  filterCountText: { color: '#FFFFFF', fontSize: 9, fontWeight: '800' },
+  pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
   searchBox: {
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderColor: '#E1E9E3',
-    borderRadius: 14,
+    borderRadius: radii.lg,
     borderWidth: 1,
     flex: 1,
     flexDirection: 'row',
-    height: 48,
-    paddingHorizontal: 14,
+    height: 50,
+    elevation: 6,
+    paddingHorizontal: spacing.md,
+    shadowColor: '#101828',
+    shadowOpacity: 0.16,
+    shadowRadius: 12,
   },
   searchIcon: {
     color: '#557166',
-    fontSize: 26,
+    fontSize: 24,
     marginRight: 8,
     marginTop: -3,
   },
+  searchBackButton: { alignItems: 'center', height: 32, justifyContent: 'center', marginRight: spacing.xs, width: 28 },
+  searchBackArrow: { fontSize: 31, fontWeight: '300', lineHeight: 32 },
   searchInput: {
     color: '#18352A',
     flex: 1,
@@ -409,66 +445,8 @@ const styles = StyleSheet.create({
     fontSize: 22,
     paddingLeft: 8,
   },
-  filterButton: {
-    alignItems: 'center',
-    backgroundColor: '#FFFFFF',
-    borderColor: '#E1E9E3',
-    borderRadius: 14,
-    borderWidth: 1,
-    height: 48,
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-  },
-  filterButtonActive: {
-    backgroundColor: '#E6F2EA',
-    borderColor: '#C7DFCE',
-  },
-  filterText: {
-    color: '#53665B',
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  filterTextActive: {
-    color: '#2D6A4F',
-  },
-  viewToggle: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#E9EFEB',
-    borderRadius: 12,
-    flexDirection: 'row',
-    marginHorizontal: 20,
-    marginTop: 16,
-    padding: 3,
-  },
-  toggleOption: {
-    borderRadius: 9,
-    minWidth: 86,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-  },
-  toggleOptionActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#18352A',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 2,
-  },
-  toggleText: {
-    color: '#819188',
-    fontSize: 13,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  toggleTextActive: {
-    color: '#2D6A4F',
-  },
-  countText: {
-    color: '#94A39A',
-    fontSize: 11,
-  },
   content: {
     flex: 1,
-    marginTop: 14,
   },
   mapContainer: {
     flex: 1,
@@ -480,13 +458,13 @@ const styles = StyleSheet.create({
   mapBadge: {
     alignItems: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.94)',
-    borderRadius: 18,
+    borderRadius: radii.pill,
     flexDirection: 'row',
-    left: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
     position: 'absolute',
-    top: 16,
+    left: spacing.xl,
+    top: 112,
   },
   liveDot: {
     backgroundColor: '#E76F51',
@@ -503,10 +481,10 @@ const styles = StyleSheet.create({
   mapHint: {
     alignSelf: 'center',
     backgroundColor: 'rgba(24, 53, 42, 0.9)',
-    borderRadius: 18,
+    borderRadius: radii.pill,
     bottom: 20,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
     position: 'absolute',
   },
   mapHintText: {
@@ -524,6 +502,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 24,
   },
+  resultsHeader: { paddingBottom: spacing.xs },
+  resultsCount: { fontSize: 12, fontWeight: '800' },
   emptyList: {
     flexGrow: 1,
     paddingHorizontal: 32,
@@ -535,6 +515,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 40,
   },
+  loadingState: { flex: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.xxl },
+  loadingHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
+  skeletonEyebrow: { borderRadius: radii.sm, height: 12, width: 120 },
+  skeletonLogo: { borderRadius: radii.md, height: 38, width: 38 },
+  skeletonSearch: { borderRadius: radii.lg, height: 50, marginTop: spacing.xl, width: '100%' },
+  skeletonMap: { backgroundColor: '#DDE5E9', borderRadius: radii.xl, flex: 1, marginTop: spacing.xl, overflow: 'hidden' },
+  skeletonMapLine: { borderRadius: radii.sm, height: 10, marginLeft: '18%', marginTop: '35%', width: '50%' },
+  skeletonMapLineShort: { borderRadius: radii.sm, height: 10, marginLeft: '35%', marginTop: spacing.lg, width: '32%' },
   stateIcon: {
     alignItems: 'center',
     backgroundColor: '#FCEDE8',

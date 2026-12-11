@@ -9,8 +9,10 @@ export type Event = {
   latitude: number | null;
   longitude: number | null;
   source: string;
+  organizerName?: string;
   sourceUrl?: string;
   logoUrl?: string;
+  logoKey?: 'roblox' | 'samsung' | 'jane-street' | 'databricks' | 'stripe';
   tags?: string[];
   industries?: string[];
   majors?: string[];

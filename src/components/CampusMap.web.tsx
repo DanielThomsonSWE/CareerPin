@@ -4,6 +4,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Event, hasValidCoordinates } from '../types/event';
 import { Coordinate } from '../services/routingService';
 import { getBrandColor, getBrandMark } from '../utils/brand';
+import { getCompanyLogo, getCompanyLogoUri } from '../utils/companyLogos';
 import { NAVIGATION_ZOOM, routeBearing } from '../utils/geo';
 
 declare const process: { env: Record<string, string | undefined> };
@@ -55,7 +56,62 @@ function fallbackPosition(event: Event) {
   } as const;
 }
 
-export default function CampusMap({ events, selectedEvent, onSelect, routeCoordinates = [], userLocation = null, followUser = false }: CampusMapProps) {
+function createMarkerContent(event: Event, selected: boolean) {
+  const brandColor = getBrandColor(event.company);
+  const size = selected ? 42 : 36;
+  const wrapper = document.createElement('div');
+  wrapper.style.alignItems = 'center';
+  wrapper.style.display = 'flex';
+  wrapper.style.height = `${size + 10}px`;
+  wrapper.style.justifyContent = 'flex-start';
+  wrapper.style.position = 'relative';
+  wrapper.style.width = `${size}px`;
+
+  const circle = document.createElement('div');
+  circle.style.alignItems = 'center';
+  circle.style.backgroundColor = brandColor;
+  circle.style.border = `${selected ? 4 : 3}px solid #FFFFFF`;
+  circle.style.borderRadius = '50%';
+  circle.style.boxSizing = 'border-box';
+  circle.style.display = 'flex';
+  circle.style.height = `${size}px`;
+  circle.style.justifyContent = 'center';
+  circle.style.overflow = 'hidden';
+  circle.style.position = 'relative';
+  circle.style.zIndex = '1';
+  circle.style.width = `${size}px`;
+
+  const logoUri = getCompanyLogoUri(event);
+  if (logoUri) {
+    const image = document.createElement('img');
+    image.alt = '';
+    image.src = logoUri;
+    image.style.backgroundColor = '#FFFFFF';
+    image.style.borderRadius = '50%';
+    image.style.height = `${size - 8}px`;
+    image.style.objectFit = 'contain';
+    image.style.width = `${size - 8}px`;
+    circle.appendChild(image);
+  } else {
+    circle.textContent = getBrandMark(event.company);
+    circle.style.color = '#FFFFFF';
+    circle.style.fontSize = '11px';
+    circle.style.fontWeight = '800';
+  }
+
+  const tail = document.createElement('div');
+  tail.style.backgroundColor = brandColor;
+  tail.style.bottom = '3px';
+  tail.style.height = '10px';
+  tail.style.left = `${(size - 10) / 2}px`;
+  tail.style.position = 'absolute';
+  tail.style.transform = 'rotate(45deg)';
+  tail.style.width = '10px';
+  wrapper.append(circle, tail);
+  return wrapper;
+}
+
+export default function CampusMap({ events, selectedEvent, onSelect, routeCoordinates = [], userLocation = null, followUser = false, onStopNavigation }: CampusMapProps) {
   const containerRef = useRef<any>(null);
   const mapRef = useRef<any>(null);
   const markerLibRef = useRef<any>(null);
@@ -94,19 +150,11 @@ export default function CampusMap({ events, selectedEvent, onSelect, routeCoordi
 
   useEffect(() => {
     if (!ready || !mapRef.current || !markerLibRef.current) return;
-    const { AdvancedMarkerElement, PinElement } = markerLibRef.current;
+    const { AdvancedMarkerElement } = markerLibRef.current;
     markersRef.current.forEach((marker) => { marker.map = null; });
     markersRef.current = events.filter(hasValidCoordinates).map((event) => {
-      const pin = new PinElement({
-        background: getBrandColor(event.company),
-        borderColor: '#FFFFFF',
-        glyphColor: '#FFFFFF',
-        glyphSrc: event.logoUrl,
-        glyphText: event.logoUrl ? undefined : getBrandMark(event.company),
-        scale: selectedEvent?.id === event.id ? 1.18 : 1,
-      });
       const marker = new AdvancedMarkerElement({
-        content: pin.element,
+        content: createMarkerContent(event, selectedEvent?.id === event.id),
         map: mapRef.current,
         position: { lat: event.latitude, lng: event.longitude },
         title: event.company,
@@ -124,6 +172,7 @@ export default function CampusMap({ events, selectedEvent, onSelect, routeCoordi
   useEffect(() => {
     if (!ready || !mapRef.current) return;
     routeRef.current?.setMap(null);
+    routeRef.current = null;
     if (routeCoordinates.length < 2) return;
 
     const google = (globalThis as any).google;
@@ -131,7 +180,7 @@ export default function CampusMap({ events, selectedEvent, onSelect, routeCoordi
       geodesic: true,
       map: mapRef.current,
       path: routeCoordinates.map(({ latitude, longitude }) => ({ lat: latitude, lng: longitude })),
-      strokeColor: '#2D6A4F',
+      strokeColor: '#0B5FFF',
       strokeOpacity: 0.9,
       strokeWeight: 5,
     });
@@ -167,26 +216,43 @@ export default function CampusMap({ events, selectedEvent, onSelect, routeCoordi
             style={[styles.fallbackPin, fallbackPosition(event)]}
           >
             <View style={[styles.fallbackPinCircle, { backgroundColor: getBrandColor(event.company) }]}>
-              {event.logoUrl ? (
-                <Image source={{ uri: event.logoUrl }} style={styles.fallbackLogo} />
+              {getCompanyLogo(event) ? (
+                <Image source={getCompanyLogo(event)} style={styles.fallbackLogo} />
               ) : (
                 <Text style={styles.fallbackPinText}>{getBrandMark(event.company)}</Text>
               )}
             </View>
           </Pressable>
         ))}
+        {followUser ? (
+          <Pressable accessibilityLabel="Exit route preview" onPress={onStopNavigation} style={styles.stopButton}>
+            <Text style={styles.stopText}>×</Text>
+          </Pressable>
+        ) : null}
       </View>
     );
   }
 
-  return <View ref={containerRef} style={styles.map} />;
+  return (
+    <View style={styles.container}>
+      <View ref={containerRef} style={styles.map} />
+      {followUser ? (
+        <Pressable accessibilityLabel="Exit route preview" onPress={onStopNavigation} style={styles.stopButton}>
+          <Text style={styles.stopText}>×</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
+  container: { flex: 1 },
   map: { flex: 1 },
-  fallback: { backgroundColor: '#DCEDE3', flex: 1, overflow: 'hidden' },
+  stopButton: { alignItems: 'center', backgroundColor: '#E76F51', borderRadius: 12, elevation: 4, height: 40, justifyContent: 'center', position: 'absolute', right: 16, top: 160, width: 40 },
+  stopText: { color: '#FFFFFF', fontSize: 24, lineHeight: 26 },
+  fallback: { backgroundColor: '#E9EEF2', flex: 1, overflow: 'hidden' },
   fallbackTitle: {
-    color: '#18352A',
+    color: '#101828',
     fontSize: 17,
     fontWeight: '800',
     left: 20,
@@ -195,7 +261,7 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   fallbackBody: {
-    color: '#53665B',
+    color: '#475467',
     fontSize: 12,
     left: 20,
     maxWidth: 250,

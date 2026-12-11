@@ -2,7 +2,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatDate, formatTimeRange } from '../utils/date';
 import { Event } from '../types/event';
+import { radii, spacing, typeScale } from '../utils/design';
 import { useAppTheme } from '../utils/theme';
+import { getTagColors } from '../utils/tagColors';
 
 type EventCardProps = {
   event: Event;
@@ -26,11 +28,16 @@ export function EventCard({ event, onPress }: EventCardProps) {
       <View style={styles.content}>
         <View style={styles.rowBetween}>
           <Text style={[styles.company, { color: colors.accent }]}>{event.company}</Text>
-          <Text style={[styles.source, { color: colors.textMuted }]}>{event.source}</Text>
+          <Text style={[styles.source, { color: colors.textMuted }]}>{event.isVirtual ? 'Virtual' : 'On campus'}</Text>
         </View>
         <Text style={[styles.title, { color: colors.text }]} numberOfLines={2}>{event.title}</Text>
-        <Text style={[styles.meta, { color: colors.textSecondary }]}>{formatTimeRange(event.startTime, event.endTime)}</Text>
-        <Text style={[styles.location, { color: colors.textMuted }]} numberOfLines={1}>⌖ {event.locationName}</Text>
+        <View style={styles.metaRow}>
+          <Text style={[styles.meta, { color: colors.textSecondary }]}>{formatTimeRange(event.startTime, event.endTime)}</Text>
+          <Text style={[styles.location, { color: colors.textMuted }]} numberOfLines={1}>⌖ {event.locationName}</Text>
+        </View>
+        {event.tags?.length ? (
+          <View style={styles.tagRow}>{event.tags.slice(0, 2).map((tag) => { const tagColors = getTagColors(tag); return <View key={tag} style={[styles.tag, { backgroundColor: tagColors.backgroundColor }]}><Text style={[styles.tagText, { color: tagColors.color }]}>{tag}</Text></View>; })}</View>
+        ) : null}
       </View>
       <Text style={[styles.chevron, { color: colors.textMuted }]}>›</Text>
     </Pressable>
@@ -42,11 +49,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderColor: '#E4EAE6',
-    borderRadius: 18,
+    borderRadius: radii.lg,
     borderWidth: 1,
     flexDirection: 'row',
-    marginBottom: 12,
-    padding: 14,
+    marginBottom: spacing.md,
+    padding: spacing.md,
   },
   pressed: {
     opacity: 0.75,
@@ -55,21 +62,21 @@ const styles = StyleSheet.create({
   dateColumn: {
     alignItems: 'center',
     backgroundColor: '#EAF4EE',
-    borderRadius: 12,
+    borderRadius: radii.md,
     justifyContent: 'center',
-    marginRight: 12,
-    minHeight: 58,
-    width: 52,
+    marginRight: spacing.md,
+    minHeight: 62,
+    width: 48,
   },
   dateMonth: {
     color: '#2D6A4F',
-    fontSize: 11,
+    fontSize: typeScale.caption,
     fontWeight: '800',
     textTransform: 'uppercase',
   },
   dateDay: {
     color: '#173B2D',
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: '800',
     lineHeight: 25,
   },
@@ -86,7 +93,7 @@ const styles = StyleSheet.create({
   company: {
     color: '#2D6A4F',
     flex: 1,
-    fontSize: 12,
+    fontSize: typeScale.caption,
     fontWeight: '800',
     letterSpacing: 0.4,
     textTransform: 'uppercase',
@@ -101,18 +108,17 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '800',
     lineHeight: 19,
-    marginTop: 4,
+    marginTop: spacing.xs,
   },
-  meta: {
-    color: '#53665B',
-    fontSize: 12,
-    marginTop: 6,
-  },
+  metaRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
+  meta: { fontSize: typeScale.bodySmall, fontWeight: '600' },
   location: {
-    color: '#7B8981',
-    fontSize: 12,
-    marginTop: 3,
+    flex: 1,
+    fontSize: typeScale.bodySmall,
   },
+  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.sm },
+  tag: { borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
+  tagText: { fontSize: 10, fontWeight: '700' },
   chevron: {
     color: '#B1BDB5',
     fontSize: 26,

@@ -1,0 +1,93 @@
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import type { ReactNode } from 'react';
+
+import { radii, spacing, typeScale } from '../utils/design';
+import { useAppTheme } from '../utils/theme';
+import { useViewportLayout } from '../utils/useViewportLayout';
+
+export default function SettingsScreen() {
+  const { colors, mode, setMode } = useAppTheme();
+  const { height, width, onLayout } = useViewportLayout();
+  const isDesktopWeb = Platform.OS === 'web' && width > 600;
+  const desktopHeight = height > 0 ? Math.min(height - 48, 876) : 876;
+  const comingSoon = (label: string) => Alert.alert(label, 'This setting will be available in a future update.');
+
+  return (
+    <View onLayout={onLayout} style={[styles.root, { backgroundColor: isDesktopWeb ? colors.surfaceMuted : colors.background }, isDesktopWeb && styles.desktopRoot]}>
+      <View style={[styles.shell, isDesktopWeb && styles.desktopShell, isDesktopWeb && { borderColor: colors.border, height: desktopHeight, width: 400 }]}>
+        <SafeAreaView edges={[]} style={[styles.screen, { backgroundColor: colors.background }]}>
+          <View style={styles.header}>
+            <Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
+              <Text style={[styles.backArrow, { color: colors.text }]}>‹</Text>
+            </Pressable>
+            <Text style={[styles.title, { color: colors.text }]}>Settings</Text>
+            <View style={styles.backButton} />
+          </View>
+          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+            <SettingsSection colors={colors} title="Account & Profile">
+              <SettingRow colors={colors} label="Profile" detail="Manage your student profile" onPress={() => comingSoon('Account & Profile')} />
+            </SettingsSection>
+            <SettingsSection colors={colors} title="Notifications">
+              <SettingRow colors={colors} label="Event reminders" detail="Recruiting event alerts" onPress={() => comingSoon('Notifications')} />
+            </SettingsSection>
+            <SettingsSection colors={colors} title="Appearance & Display">
+              <View style={[styles.card, styles.appearanceCard, { backgroundColor: colors.surface, borderColor: colors.border }]}> 
+                <Text style={[styles.rowLabel, { color: colors.text }]}>Color theme</Text>
+                <Text style={[styles.rowDetail, { color: colors.textMuted }]}>Choose how CareerPin looks</Text>
+                <View style={styles.themeRow}>
+                  {(['light', 'dark'] as const).map((theme) => (
+                    <Pressable key={theme} onPress={() => setMode(theme)} style={({ pressed }) => [styles.themeButton, { borderColor: colors.border }, mode === theme && { backgroundColor: colors.accentSoft, borderColor: colors.accent }, pressed && styles.pressed]}>
+                      <Text style={[styles.themeText, { color: mode === theme ? colors.accent : colors.textSecondary }]}>{theme === 'light' ? '☀ Light' : '☾ Dark'}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            </SettingsSection>
+            <SettingsSection colors={colors} title="Privacy & Security">
+              <SettingRow colors={colors} label="Location permissions" detail="Used for walking and travel estimates" onPress={() => comingSoon('Privacy & Security')} />
+            </SettingsSection>
+            <SettingsSection colors={colors} title="Support & Info">
+              <SettingRow colors={colors} label="Contact / Feedback" detail="Help us improve CareerPin" onPress={() => Alert.alert('Contact / Feedback', 'A feedback form will be linked here later.')} />
+              <SettingRow colors={colors} label="About CareerPin" detail="Georgia Tech recruiting events" onPress={() => comingSoon('About CareerPin')} />
+            </SettingsSection>
+          </ScrollView>
+        </SafeAreaView>
+      </View>
+    </View>
+  );
+}
+
+function SettingsSection({ colors, title, children }: { colors: ReturnType<typeof useAppTheme>['colors']; title: string; children: ReactNode }) {
+  return <View style={styles.section}><Text style={[styles.sectionTitle, { color: colors.textMuted }]}>{title}</Text>{children}</View>;
+}
+
+function SettingRow({ colors, label, detail, onPress }: { colors: ReturnType<typeof useAppTheme>['colors']; label: string; detail: string; onPress: () => void }) {
+  return <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [styles.card, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && styles.pressed]}><View style={styles.rowCopy}><Text style={[styles.rowLabel, { color: colors.text }]}>{label}</Text><Text style={[styles.rowDetail, { color: colors.textMuted }]}>{detail}</Text></View><Text style={[styles.chevron, { color: colors.textMuted }]}>›</Text></Pressable>;
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  desktopRoot: { alignItems: 'center', justifyContent: 'center', padding: 24 },
+  shell: { flex: 1, width: '100%' },
+  desktopShell: { borderRadius: 28, borderWidth: 1, flexBasis: 'auto', flexGrow: 0, flexShrink: 0, overflow: 'hidden' },
+  screen: { flex: 1 },
+  header: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 44 },
+  backButton: { alignItems: 'flex-start', justifyContent: 'center', height: 44, width: 44 },
+  pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
+  backArrow: { fontSize: 36, fontWeight: '300', lineHeight: 40 },
+  title: { fontSize: 19, fontWeight: '800' },
+  content: { padding: spacing.xl, paddingBottom: 36 },
+  section: { marginBottom: spacing.lg },
+  sectionTitle: { fontSize: typeScale.caption, fontWeight: '800', letterSpacing: 0.7, marginBottom: spacing.sm, textTransform: 'uppercase' },
+  card: { alignItems: 'center', borderRadius: radii.md, borderWidth: 1, flexDirection: 'row', marginBottom: spacing.sm, minHeight: 62, paddingHorizontal: spacing.md, paddingVertical: 11 },
+  appearanceCard: { alignItems: 'stretch', flexDirection: 'column' },
+  rowCopy: { flex: 1 },
+  rowLabel: { fontSize: typeScale.body, fontWeight: '800' },
+  rowDetail: { fontSize: typeScale.bodySmall, marginTop: spacing.xs },
+  chevron: { fontSize: 24, marginLeft: 10 },
+  themeRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  themeButton: { borderRadius: radii.sm, borderWidth: 1, flex: 1, paddingVertical: spacing.sm },
+  themeText: { fontSize: 12, fontWeight: '800', textAlign: 'center' },
+});

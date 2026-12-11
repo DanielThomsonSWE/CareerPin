@@ -31,6 +31,16 @@
           "locationWhenInUsePermission": "CareerPin uses your location to estimate travel time to recruiting events."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "9ec8735e-849b-44a9-a736-a0c59ac1b867"
+      }
+    }
   }
 }

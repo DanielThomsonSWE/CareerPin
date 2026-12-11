@@ -2,31 +2,33 @@ import { createContext, useContext, useMemo, useState, type PropsWithChildren } 
 import { useColorScheme } from 'react-native';
 
 export const LIGHT_COLORS = {
-  background: '#F7FAF8',
+  background: '#F5F7F8',
   surface: '#FFFFFF',
-  surfaceMuted: '#E9EFEB',
-  border: '#E1E9E3',
-  divider: '#EDF1EE',
-  text: '#18352A',
-  textSecondary: '#53665B',
-  textMuted: '#809188',
-  accent: '#2D6A4F',
-  accentSoft: '#E6F2EA',
-  dangerSoft: '#FCEDE8',
+  surfaceMuted: '#EEF2F4',
+  border: '#D9E1E6',
+  divider: '#E9EEF1',
+  text: '#101828',
+  textSecondary: '#475467',
+  textMuted: '#667085',
+  accent: '#0B5FFF',
+  accentWarm: '#B3A369',
+  accentSoft: '#EAF2FF',
+  dangerSoft: '#FFF1F0',
 };
 
 export const DARK_COLORS = {
-  background: '#101815',
-  surface: '#18241F',
-  surfaceMuted: '#24332C',
-  border: '#30443A',
-  divider: '#2A3A32',
-  text: '#F1F7F3',
-  textSecondary: '#C1D0C7',
-  textMuted: '#91A69A',
-  accent: '#72C49A',
-  accentSoft: '#234A36',
-  dangerSoft: '#4B2B27',
+  background: '#0D141A',
+  surface: '#151E26',
+  surfaceMuted: '#202C36',
+  border: '#34424D',
+  divider: '#26333E',
+  text: '#F4F7FA',
+  textSecondary: '#C5D0D8',
+  textMuted: '#8E9BA6',
+  accent: '#76A9FF',
+  accentWarm: '#D7B967',
+  accentSoft: '#1D3968',
+  dangerSoft: '#4C2528',
 };
 
 export type ThemeColors = typeof LIGHT_COLORS;
@@ -34,6 +36,7 @@ export type ThemeColors = typeof LIGHT_COLORS;
 type ThemeContextValue = {
   colors: ThemeColors;
   mode: 'light' | 'dark';
+  setMode: (mode: 'light' | 'dark') => void;
   toggle: () => void;
 };
 
@@ -46,6 +49,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
   const value = useMemo(() => ({
     colors: mode === 'light' ? LIGHT_COLORS : DARK_COLORS,
     mode,
+    setMode: (nextMode: 'light' | 'dark') => setOverride(nextMode),
     toggle: () => setOverride((current) => (current ?? mode) === 'dark' ? 'light' : 'dark'),
   }), [mode]);
 
