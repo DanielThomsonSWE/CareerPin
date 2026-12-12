@@ -18,6 +18,7 @@ import { EventCard } from '../components/EventCard';
 import { EventDetails } from '../components/EventDetails';
 import { getEvents } from '../services/eventService';
 import { trackFeatureEngagement } from '../services/analyticsService';
+import { isCurrentUserAdmin } from '../services/userRoleService';
 import { getRoute, RouteSummary, TravelMode } from '../services/routingService';
 import { Event, hasValidCoordinates } from '../types/event';
 import { radii, spacing } from '../utils/design';
@@ -53,6 +54,15 @@ export default function HomeScreen() {
   const [showUserLocation, setShowUserLocation] = useState(false);
   const [userLocation, setUserLocation] = useState<{ latitude: number; longitude: number } | null>(null);
   const [navigationActive, setNavigationActive] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useFocusEffect(useCallback(() => {
+    let isMounted = true;
+    void isCurrentUserAdmin().then((result) => {
+      if (isMounted) setIsAdmin(result);
+    });
+    return () => { isMounted = false; };
+  }, []));
 
   const stopNavigation = useCallback(() => {
     setNavigationActive(false);
@@ -303,7 +313,7 @@ export default function HomeScreen() {
           <Text style={[styles.bottomTabIcon, { color: viewMode === 'list' ? colors.accent : colors.textMuted }]}>≡</Text>
           <Text style={[styles.bottomTabText, { color: viewMode === 'list' ? colors.accent : colors.textMuted }]}>Events <Text style={styles.bottomTabCount}>{visibleEvents.length}</Text></Text>
         </Pressable>
-        <Pressable
+        {isAdmin ? <Pressable
           accessibilityLabel="Contribute an event"
           accessibilityRole="button"
           onPress={() => { void trackFeatureEngagement('contribute_tab_selected', { screen: 'contribute' }); router.push('/contribute'); }}
@@ -311,7 +321,7 @@ export default function HomeScreen() {
         >
           <Text style={[styles.bottomTabIcon, { color: colors.textMuted }]}>＋</Text>
           <Text style={[styles.bottomTabText, { color: colors.textMuted }]}>Contribute</Text>
-        </Pressable>
+        </Pressable> : null}
       </View>
     </SafeAreaView>
     </View>

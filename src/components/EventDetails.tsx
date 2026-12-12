@@ -23,7 +23,7 @@ type EventDetailsProps = {
   routeLoading: boolean;
 };
 
-const REMINDER_DELAY_MS = 3_000;
+const REMINDER_DELAY_MS = 60_000;
 
 export function EventDetails({ event, onDismiss, onGetEta, onToggleNavigation, navigationActive, route, routeError, routeLoading }: EventDetailsProps) {
   const { colors } = useAppTheme();
@@ -140,7 +140,7 @@ export function EventDetails({ event, onDismiss, onGetEta, onToggleNavigation, n
             {checkedIn ? (
               <Text style={[styles.attendanceConfirmed, { color: colors.accent }]}>You’re counted as here.</Text>
             ) : reminderScheduled ? (
-              <Text style={[styles.attendanceHint, { color: colors.textMuted }]}>Reminder set. The test prompt appears in 3 seconds.</Text>
+              <Text style={[styles.attendanceHint, { color: colors.textMuted }]}>Reminder set.</Text>
             ) : (
               <Pressable onPress={scheduleReminder} style={({ pressed }) => [styles.reminderButton, { backgroundColor: colors.accent }, pressed && styles.pressed]}>
                 <Text style={styles.attendanceButtonText}>Remind me</Text>

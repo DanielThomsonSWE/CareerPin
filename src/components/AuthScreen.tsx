@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useCanGoBack } from 'expo-router';
 
 import { supabase } from '../services/supabase';
 import { radii, spacing, typeScale } from '../utils/design';
@@ -12,6 +12,7 @@ type AuthMode = 'login' | 'signup';
 
 export function AuthScreen({ mode }: { mode: AuthMode }) {
   const { colors } = useAppTheme();
+  const canGoBack = useCanGoBack();
   const { height, width, onLayout } = useViewportLayout();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -66,7 +67,10 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
       <View style={[styles.shell, isDesktopWeb && styles.desktopShell, isDesktopWeb && { borderColor: colors.border, height: desktopHeight, width: 420 }]}>
         <SafeAreaView edges={[]} style={[styles.screen, { backgroundColor: colors.background }]}>
           <View style={styles.header}>
-            <Pressable accessibilityLabel="Go back" onPress={() => router.back()} style={styles.backButton}>
+            <Pressable accessibilityLabel="Go back" onPress={() => {
+              if (canGoBack) router.back();
+              else if (isSignup) router.replace('/login');
+            }} style={styles.backButton}>
               <Text style={[styles.backArrow, { color: colors.text }]}>‹</Text>
             </Pressable>
             <Text style={[styles.headerTitle, { color: colors.text }]}>{isSignup ? 'Create account' : 'Log in'}</Text>
