@@ -1,4 +1,4 @@
-import { Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -9,6 +9,8 @@ import { radii, spacing, typeScale } from '../utils/design';
 import { useAppTheme } from '../utils/theme';
 import { useViewportLayout } from '../utils/useViewportLayout';
 import { useAttendanceExperiment } from '../utils/experiments';
+
+const CAREERPIN_OPS_URL = 'https://danielthomsonswe.github.io/CareerPin-Ops/';
 
 export default function SettingsScreen() {
   const { colors, mode, setMode } = useAppTheme();
@@ -102,6 +104,7 @@ export default function SettingsScreen() {
             </SettingsSection>
             <SettingsSection colors={colors} title="Support & Info">
               <SettingRow colors={colors} label="Contact / Feedback" detail="Help us improve CareerPin" onPress={() => Alert.alert('Contact / Feedback', 'A feedback form will be linked here later.')} />
+              <SettingRow colors={colors} label="CareerPin Operations" detail="View event and engagement metrics" onPress={() => void Linking.openURL(CAREERPIN_OPS_URL)} />
               <SettingRow colors={colors} label="About CareerPin" detail="Georgia Tech recruiting events" onPress={() => comingSoon('About CareerPin')} />
             </SettingsSection>
           </ScrollView>
