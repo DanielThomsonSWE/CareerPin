@@ -5,7 +5,9 @@ export type FeatureName =
   | 'settings_opened'
   | 'filters_opened'
   | 'search_submitted'
-  | 'tab_selected'
+  | 'map_tab_selected'
+  | 'events_tab_selected'
+  | 'contribute_tab_selected'
   | 'route_requested'
   | 'contribute_role_selected';
 
@@ -80,7 +82,7 @@ export async function trackFeatureEngagement(feature: FeatureName, metadata: Rec
   try {
     const [userId, interactionTypeId] = await Promise.all([
       getCurrentUserId(),
-      getInteractionTypeId('feature'),
+      getInteractionTypeId(feature),
     ]);
     if (!userId || !interactionTypeId) return;
 
