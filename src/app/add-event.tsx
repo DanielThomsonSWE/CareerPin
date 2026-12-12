@@ -23,11 +23,12 @@ type FormState = {
   tags: string;
   industry: string;
   majors: string;
+  maxCapacity: string;
   sourceUrl: string;
 };
 
 const INITIAL_FORM: FormState = {
-  company: '', title: '', organization: '', date: '', startTime: '', endTime: '', locationName: '', description: '', tags: '', industry: '', majors: '', sourceUrl: '',
+  company: '', title: '', organization: '', date: '', startTime: '', endTime: '', locationName: '', description: '', tags: '', industry: '', majors: '', maxCapacity: '', sourceUrl: '',
 };
 
 export default function AddEventScreen() {
@@ -59,6 +60,10 @@ export default function AddEventScreen() {
       setError('Enter a valid event date and time range.');
       return;
     }
+    if (form.maxCapacity && (!/^\d+$/.test(form.maxCapacity) || Number(form.maxCapacity) <= 0)) {
+      setError('Maximum capacity must be a positive whole number.');
+      return;
+    }
     const event: Event = {
       id: `club-${Date.now()}`,
       company: form.company.trim(),
@@ -75,6 +80,8 @@ export default function AddEventScreen() {
       tags: splitList(form.tags),
       industries: splitList(form.industry),
       majors: splitList(form.majors),
+      maxCapacity: form.maxCapacity ? Number(form.maxCapacity) : undefined,
+      initialHeadcount: 0,
       isVirtual,
     };
 
@@ -116,6 +123,7 @@ export default function AddEventScreen() {
             <View style={styles.tagChoices}>{AVAILABLE_TAGS.map((tag) => { const tagColors = getTagColors(tag); const selected = selectedTags.includes(tag); return <Pressable key={tag} onPress={() => toggleTag(tag)} style={[styles.tagChoice, { backgroundColor: tagColors.backgroundColor, borderColor: selected ? tagColors.color : tagColors.backgroundColor }]}><Text style={[styles.tagChoiceText, { color: tagColors.color }]}>{tag}{selected ? ' ✓' : ''}</Text></Pressable>; })}</View>
             <Field colors={colors} label="Industry" value={form.industry} onChangeText={(value) => update('industry', value)} placeholder="Technology, Supply Chain" />
             <Field colors={colors} label="Popular majors" value={form.majors} onChangeText={(value) => update('majors', value)} placeholder="Computer Science, Mechanical Engineering" />
+            <Field colors={colors} label="Maximum capacity (optional)" value={form.maxCapacity} onChangeText={(value) => update('maxCapacity', value.replace(/[^0-9]/g, ''))} placeholder="e.g. 100" keyboardType="number-pad" />
             <Field colors={colors} label="Registration URL" value={form.sourceUrl} onChangeText={(value) => update('sourceUrl', value)} placeholder="https://..." keyboardType="url" />
             {error ? <Text style={[styles.error, { backgroundColor: colors.dangerSoft, color: colors.text }]}>{error}</Text> : null}
             <Pressable disabled={saving} onPress={submit} style={({ pressed }) => [styles.submitButton, { backgroundColor: colors.accent }, pressed && styles.pressed]}>
@@ -129,7 +137,7 @@ export default function AddEventScreen() {
   );
 }
 
-function Field({ colors, label, value, onChangeText, placeholder, compact = false, multiline = false, keyboardType = 'default' }: { colors: ReturnType<typeof useAppTheme>['colors']; label: string; value: string; onChangeText: (value: string) => void; placeholder: string; compact?: boolean; multiline?: boolean; keyboardType?: 'default' | 'decimal-pad' | 'url' }) {
+function Field({ colors, label, value, onChangeText, placeholder, compact = false, multiline = false, keyboardType = 'default' }: { colors: ReturnType<typeof useAppTheme>['colors']; label: string; value: string; onChangeText: (value: string) => void; placeholder: string; compact?: boolean; multiline?: boolean; keyboardType?: 'default' | 'decimal-pad' | 'number-pad' | 'url' }) {
   return <View style={[styles.field, compact && styles.compactField]}><Text style={[styles.label, { color: colors.textMuted }]}>{label}</Text><TextInput autoCapitalize="sentences" keyboardType={keyboardType} multiline={multiline} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={colors.textMuted} style={[styles.input, { backgroundColor: colors.surface, borderColor: colors.border, color: colors.text }, multiline && styles.multiline]} value={value} /></View>;
 }
 

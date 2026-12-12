@@ -2,11 +2,14 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import { ThemeProvider, useAppTheme } from '../utils/theme';
+import { ExperimentProvider } from '../utils/experiments';
 
 export default function RootLayout() {
   return (
     <ThemeProvider>
-      <RootContent />
+      <ExperimentProvider>
+        <RootContent />
+      </ExperimentProvider>
     </ThemeProvider>
   );
 }

@@ -1,5 +1,5 @@
-import { ActivityIndicator, Animated, Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { useEffect, useState } from 'react';
+import { ActivityIndicator, Animated, Image, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
 
 import { RouteSummary, TravelMode } from '../services/routingService';
 import { Event, hasValidCoordinates } from '../types/event';
@@ -8,6 +8,8 @@ import { radii, spacing, typeScale } from '../utils/design';
 import { useAppTheme } from '../utils/theme';
 import { getCompanyLogo } from '../utils/companyLogos';
 import { getTagColors } from '../utils/tagColors';
+import { getHeadcount, incrementHeadcount } from '../services/headcountService';
+import { useAttendanceExperiment } from '../utils/experiments';
 
 type EventDetailsProps = {
   event: Event;
@@ -20,19 +22,58 @@ type EventDetailsProps = {
   routeLoading: boolean;
 };
 
+const REMINDER_DELAY_MS = 3_000;
+
 export function EventDetails({ event, onDismiss, onGetEta, onToggleNavigation, navigationActive, route, routeError, routeLoading }: EventDetailsProps) {
   const { colors } = useAppTheme();
+  const { attendanceVariant } = useAttendanceExperiment();
   const { height: windowHeight } = useWindowDimensions();
   const [travelMode, setTravelMode] = useState<TravelMode>('WALK');
+  const [registrationStarted, setRegistrationStarted] = useState(false);
+  const [checkedIn, setCheckedIn] = useState(false);
+  const [reminderScheduled, setReminderScheduled] = useState(false);
+  const [promptVisible, setPromptVisible] = useState(false);
+  const [headcount, setHeadcount] = useState(() => getHeadcount(event));
+  const reminderTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [entrance] = useState(() => new Animated.Value(0));
   const canRoute = hasValidCoordinates(event);
   const logo = getCompanyLogo(event);
   const cardMaxHeight = Math.min(520, Math.max(260, windowHeight * 0.48));
 
+  const checkIn = () => {
+    if (checkedIn) return;
+    setHeadcount(incrementHeadcount(event));
+    setCheckedIn(true);
+    setReminderScheduled(false);
+  };
+
+  const handleRegister = () => {
+    setRegistrationStarted(true);
+    void Linking.openURL(event.sourceUrl as string);
+  };
+
+  const scheduleReminder = () => {
+    if (reminderScheduled || checkedIn) return;
+    setReminderScheduled(true);
+    reminderTimer.current = setTimeout(() => {
+      setPromptVisible(true);
+    }, REMINDER_DELAY_MS);
+  };
+
+  const answerPrompt = (attending: boolean) => {
+    setPromptVisible(false);
+    if (attending) checkIn();
+    else setReminderScheduled(false);
+  };
+
   useEffect(() => {
     entrance.setValue(0);
     Animated.spring(entrance, { damping: 20, stiffness: 180, toValue: 1, useNativeDriver: Platform.OS !== 'web' }).start();
   }, [entrance, event.id]);
+
+  useEffect(() => () => {
+    if (reminderTimer.current) clearTimeout(reminderTimer.current);
+  }, []);
 
   return (
     <Animated.View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border, maxHeight: cardMaxHeight, opacity: entrance, transform: [{ translateY: entrance.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] }]}> 
@@ -79,6 +120,45 @@ export function EventDetails({ event, onDismiss, onGetEta, onToggleNavigation, n
         </View>
       </View>
       <Text style={[styles.description, { color: colors.textSecondary }]}>{event.description}</Text>
+      <View style={[styles.attendanceSection, { backgroundColor: colors.surfaceMuted }]}>
+        <View style={styles.attendanceHeader}>
+          <View>
+            <Text style={[styles.detailLabel, { color: colors.textMuted }]}>ATTENDANCE</Text>
+            <Text style={[styles.attendanceCount, { color: colors.text }]}>{headcount} attending{event.maxCapacity ? ` / ${event.maxCapacity}` : ''}</Text>
+          </View>
+          {event.maxCapacity ? <Text style={[styles.capacityStatus, { color: headcount >= event.maxCapacity ? '#D65E45' : colors.textMuted }]}>{headcount >= event.maxCapacity ? 'Full' : `${event.maxCapacity - headcount} spots left`}</Text> : null}
+        </View>
+        {attendanceVariant === 'prompt' ? (
+          <>
+            {event.sourceUrl ? (
+              <Pressable onPress={handleRegister} style={({ pressed }) => [styles.registerButton, { borderColor: colors.accent }, pressed && styles.pressed]}>
+                <Text style={[styles.registerButtonText, { color: colors.accent }]}>Register for event ↗</Text>
+              </Pressable>
+            ) : <Text style={[styles.attendanceHint, { color: colors.textMuted }]}>No registration required.</Text>}
+            {checkedIn ? (
+              <Text style={[styles.attendanceConfirmed, { color: colors.accent }]}>You’re counted as here.</Text>
+            ) : reminderScheduled ? (
+              <Text style={[styles.attendanceHint, { color: colors.textMuted }]}>Reminder set. The test prompt appears in 3 seconds.</Text>
+            ) : (
+              <Pressable onPress={scheduleReminder} style={({ pressed }) => [styles.reminderButton, { backgroundColor: colors.accent }, pressed && styles.pressed]}>
+                <Text style={styles.attendanceButtonText}>Remind me</Text>
+              </Pressable>
+            )}
+          </>
+        ) : registrationStarted || !event.sourceUrl ? (
+          checkedIn ? (
+            <Text style={[styles.attendanceConfirmed, { color: colors.accent }]}>You’re counted as here.</Text>
+          ) : (
+            <Pressable onPress={checkIn} style={({ pressed }) => [styles.attendanceButton, { backgroundColor: colors.accent }, pressed && styles.pressed]}>
+              <Text style={styles.attendanceButtonText}>I’m here</Text>
+            </Pressable>
+          )
+        ) : (
+          <Pressable onPress={handleRegister} style={({ pressed }) => [styles.registerButton, { borderColor: colors.accent }, pressed && styles.pressed]}>
+            <Text style={[styles.registerButtonText, { color: colors.accent }]}>Register for event ↗</Text>
+          </Pressable>
+        )}
+      </View>
       {canRoute ? (
         <View style={[styles.routeSection, { backgroundColor: colors.surfaceMuted }]}>
           <Text style={[styles.detailLabel, { color: colors.textMuted }]}>GET ETA FROM YOUR LOCATION</Text>
@@ -109,12 +189,23 @@ export function EventDetails({ event, onDismiss, onGetEta, onToggleNavigation, n
       ) : null}
       <View style={styles.footerRow}>
         <Text style={[styles.source, { color: colors.textMuted }]}>{event.organizerName ? `Hosted by ${event.organizerName}` : event.source} · {event.isVirtual ? 'Virtual' : 'In person'}</Text>
-        {event.sourceUrl ? (
-          <Pressable onPress={() => Linking.openURL(event.sourceUrl as string)}>
-            <Text style={[styles.link, { color: colors.accent }]}>Register ↗</Text>
-          </Pressable>
-        ) : null}
       </View>
+      <Modal animationType="fade" transparent visible={promptVisible} onRequestClose={() => answerPrompt(false)}>
+        <View style={styles.promptBackdrop}>
+          <View style={[styles.promptCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.promptTitle, { color: colors.text }]}>Are you here?</Text>
+            <Text style={[styles.promptBody, { color: colors.textSecondary }]}>Confirm your attendance for {event.company} to update the campus headcount.</Text>
+            <View style={styles.promptActions}>
+              <Pressable onPress={() => answerPrompt(false)} style={({ pressed }) => [styles.promptSecondary, { borderColor: colors.border }, pressed && styles.pressed]}>
+                <Text style={[styles.promptSecondaryText, { color: colors.textSecondary }]}>Not yet</Text>
+              </Pressable>
+              <Pressable onPress={() => answerPrompt(true)} style={({ pressed }) => [styles.promptPrimary, { backgroundColor: colors.accent }, pressed && styles.pressed]}>
+                <Text style={styles.promptPrimaryText}>I’m here</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
       </ScrollView>
     </Animated.View>
   );
@@ -224,6 +315,17 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     marginTop: spacing.md,
   },
+  attendanceSection: { borderRadius: 14, marginTop: spacing.lg, padding: spacing.md },
+  attendanceHeader: { alignItems: 'center', flexDirection: 'row', justifyContent: 'space-between' },
+  attendanceCount: { fontSize: typeScale.body, fontWeight: '800', marginTop: spacing.xs },
+  capacityStatus: { fontSize: typeScale.caption, fontWeight: '800' },
+  attendanceHint: { fontSize: typeScale.caption, marginTop: spacing.sm },
+  registerButton: { alignItems: 'center', borderRadius: radii.sm, borderWidth: 1, justifyContent: 'center', marginTop: spacing.sm, minHeight: 42 },
+  registerButtonText: { fontSize: 13, fontWeight: '800' },
+  attendanceButton: { alignItems: 'center', borderRadius: radii.sm, justifyContent: 'center', marginTop: spacing.sm, minHeight: 42 },
+  reminderButton: { alignItems: 'center', borderRadius: radii.sm, justifyContent: 'center', marginTop: spacing.sm, minHeight: 42 },
+  attendanceButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  attendanceConfirmed: { fontSize: 13, fontWeight: '800', marginTop: spacing.sm, textAlign: 'center' },
   footerRow: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -257,4 +359,13 @@ const styles = StyleSheet.create({
   routeError: { color: '#B44C38', fontSize: 11, lineHeight: 16, marginTop: 8 },
   goButton: { alignItems: 'center', borderRadius: radii.sm, marginTop: spacing.sm, minHeight: 42, justifyContent: 'center' },
   goButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  promptBackdrop: { alignItems: 'center', backgroundColor: 'rgba(0, 0, 0, 0.55)', flex: 1, justifyContent: 'center', padding: spacing.xl },
+  promptCard: { borderRadius: radii.xl, borderWidth: 1, maxWidth: 360, padding: spacing.xl, width: '100%' },
+  promptTitle: { fontSize: 22, fontWeight: '800' },
+  promptBody: { fontSize: typeScale.bodySmall, lineHeight: 19, marginTop: spacing.sm },
+  promptActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.lg },
+  promptSecondary: { alignItems: 'center', borderRadius: radii.sm, borderWidth: 1, flex: 1, justifyContent: 'center', minHeight: 44 },
+  promptSecondaryText: { fontSize: 13, fontWeight: '800' },
+  promptPrimary: { alignItems: 'center', borderRadius: radii.sm, flex: 1, justifyContent: 'center', minHeight: 44 },
+  promptPrimaryText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
 });
