@@ -104,8 +104,10 @@ export default function SettingsScreen() {
             </SettingsSection>
             <SettingsSection colors={colors} title="Support & Info">
               <SettingRow colors={colors} label="Contact / Feedback" detail="Help us improve CareerPin" onPress={() => Alert.alert('Contact / Feedback', 'A feedback form will be linked here later.')} />
-              <SettingRow colors={colors} label="CareerPin Operations" detail="View event and engagement metrics" onPress={() => void Linking.openURL(CAREERPIN_OPS_URL)} />
               <SettingRow colors={colors} label="About CareerPin" detail="Georgia Tech recruiting events" onPress={() => comingSoon('About CareerPin')} />
+            </SettingsSection>
+            <SettingsSection colors={colors} title="About">
+              <SettingRow colors={colors} label="CareerPin Operations" detail="View event and engagement metrics" onPress={() => void Linking.openURL(CAREERPIN_OPS_URL)} />
             </SettingsSection>
           </ScrollView>
         </SafeAreaView>
