@@ -209,9 +209,10 @@ export default function HomeScreen() {
           onPress={() => { void trackFeatureEngagement('filters_opened', { screen: viewMode }); router.push({ pathname: '/filters', params: { industry: selectedIndustry, major: selectedMajor, time: timeWindow, tags: selectedTags.join('|'), view: viewMode } }); }}
           style={({ pressed }) => [styles.filterAction, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && styles.pressed]}
         >
-          <View accessibilityLabel="Filter" style={styles.filterIcon}>
-            <View style={[styles.funnelTop, { borderTopColor: colors.text }]} />
-            <View style={[styles.funnelStem, { backgroundColor: colors.text }]} />
+          <View accessibilityLabel="Filter sliders" style={styles.filterIcon}>
+            <View style={styles.sliderRow}><View style={[styles.sliderLine, { backgroundColor: colors.text }]} /><View style={[styles.sliderKnob, { backgroundColor: colors.surface, borderColor: colors.text, left: 4 }]} /></View>
+            <View style={styles.sliderRow}><View style={[styles.sliderLine, { backgroundColor: colors.text }]} /><View style={[styles.sliderKnob, { backgroundColor: colors.surface, borderColor: colors.text, left: 12 }]} /></View>
+            <View style={styles.sliderRow}><View style={[styles.sliderLine, { backgroundColor: colors.text }]} /><View style={[styles.sliderKnob, { backgroundColor: colors.surface, borderColor: colors.text, left: 8 }]} /></View>
           </View>
           {activeFilterCount ? <View style={[styles.filterCountBadge, { backgroundColor: colors.accent }]}><Text style={styles.filterCountText}>{activeFilterCount}</Text></View> : null}
         </Pressable>
@@ -408,9 +409,10 @@ const styles = StyleSheet.create({
   bottomTabIcon: { fontSize: 25, fontWeight: '800', lineHeight: 28 },
   bottomTabText: { fontSize: 11, fontWeight: '800', marginTop: spacing.xs },
   bottomTabCount: { fontSize: 10, fontWeight: '700' },
-  filterIcon: { alignItems: 'center', height: 22, justifyContent: 'flex-start', width: 22 },
-  funnelTop: { borderLeftColor: 'transparent', borderLeftWidth: 10, borderRightColor: 'transparent', borderRightWidth: 10, borderTopWidth: 12, height: 0, width: 0 },
-  funnelStem: { borderRadius: 1, height: 8, marginTop: -1, width: 3 },
+  filterIcon: { alignItems: 'center', gap: 3, height: 22, justifyContent: 'center', width: 22 },
+  sliderRow: { height: 5, justifyContent: 'center', position: 'relative', width: 22 },
+  sliderLine: { borderRadius: 2, height: 2, position: 'absolute', width: 22 },
+  sliderKnob: { borderRadius: 6, borderWidth: 2, height: 10, position: 'absolute', width: 10 },
   filterCountBadge: { alignItems: 'center', borderRadius: radii.sm, height: 16, justifyContent: 'center', minWidth: 16, position: 'absolute', right: -4, top: -5 },
   filterCountText: { color: '#FFFFFF', fontSize: 9, fontWeight: '800' },
   pressed: { opacity: 0.75, transform: [{ scale: 0.98 }] },
