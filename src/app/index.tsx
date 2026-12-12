@@ -295,18 +295,18 @@ export default function HomeScreen() {
         )}
       </View>
       <View style={[styles.bottomBar, { backgroundColor: colors.surface, borderTopColor: colors.divider }]}> 
-        <Pressable onPress={() => { void trackFeatureEngagement('tab_selected', { screen: 'map' }); setViewMode('map'); }} style={({ pressed }) => [styles.bottomTab, viewMode === 'map' && { backgroundColor: colors.accentSoft }, pressed && styles.pressed]}>
+        <Pressable onPress={() => { void trackFeatureEngagement('map_tab_selected', { screen: 'map' }); setViewMode('map'); }} style={({ pressed }) => [styles.bottomTab, viewMode === 'map' && { backgroundColor: colors.accentSoft }, pressed && styles.pressed]}>
           <Text style={[styles.bottomTabIcon, { color: viewMode === 'map' ? colors.accent : colors.textMuted }]}>⌖</Text>
           <Text style={[styles.bottomTabText, { color: viewMode === 'map' ? colors.accent : colors.textMuted }]}>Map</Text>
         </Pressable>
-        <Pressable onPress={() => { void trackFeatureEngagement('tab_selected', { screen: 'events' }); setViewMode('list'); }} style={({ pressed }) => [styles.bottomTab, viewMode === 'list' && { backgroundColor: colors.accentSoft }, pressed && styles.pressed]}>
+        <Pressable onPress={() => { void trackFeatureEngagement('events_tab_selected', { screen: 'events' }); setViewMode('list'); }} style={({ pressed }) => [styles.bottomTab, viewMode === 'list' && { backgroundColor: colors.accentSoft }, pressed && styles.pressed]}>
           <Text style={[styles.bottomTabIcon, { color: viewMode === 'list' ? colors.accent : colors.textMuted }]}>≡</Text>
           <Text style={[styles.bottomTabText, { color: viewMode === 'list' ? colors.accent : colors.textMuted }]}>Events <Text style={styles.bottomTabCount}>{visibleEvents.length}</Text></Text>
         </Pressable>
         <Pressable
           accessibilityLabel="Contribute an event"
           accessibilityRole="button"
-          onPress={() => { void trackFeatureEngagement('tab_selected', { screen: 'contribute' }); router.push('/contribute'); }}
+          onPress={() => { void trackFeatureEngagement('contribute_tab_selected', { screen: 'contribute' }); router.push('/contribute'); }}
           style={({ pressed }) => [styles.bottomTab, pressed && styles.pressed]}
         >
           <Text style={[styles.bottomTabIcon, { color: colors.textMuted }]}>＋</Text>
