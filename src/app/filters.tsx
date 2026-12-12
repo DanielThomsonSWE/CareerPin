@@ -6,11 +6,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { getEvents } from '../services/eventService';
 import { Event } from '../types/event';
 import { radii, spacing, typeScale } from '../utils/design';
-import { AVAILABLE_TAGS, TIME_OPTIONS, TIME_WINDOWS, type TimeWindow } from '../utils/eventFilters';
+import { TIME_WINDOWS, type TimeWindow } from '../utils/eventFilters';
 import { useAppTheme } from '../utils/theme';
 import { useViewportLayout } from '../utils/useViewportLayout';
 import { getTagColors } from '../utils/tagColors';
 import { trackFilterSelected } from '../services/analyticsService';
+import { buildFallbackFilterOptions, isTimeWindow, loadFilterOptions, type FilterCategory, type FilterOptionGroups } from '../services/filterService';
 
 type Option = { value: string; label: string };
 
@@ -20,6 +21,7 @@ export default function FiltersScreen() {
   const params = useLocalSearchParams<{ industry?: string; major?: string; time?: string; tags?: string; view?: string }>();
   const valueOf = (value?: string | string[]) => typeof value === 'string' ? value : '';
   const [events, setEvents] = useState<Event[]>([]);
+  const [options, setOptions] = useState<FilterOptionGroups>(() => buildFallbackFilterOptions([]));
   const [selectedIndustry, setSelectedIndustry] = useState(valueOf(params.industry));
   const [selectedMajor, setSelectedMajor] = useState(valueOf(params.major));
   const [timeWindow, setTimeWindow] = useState<TimeWindow>((valueOf(params.time) as TimeWindow) || '');
@@ -31,13 +33,22 @@ export default function FiltersScreen() {
   const isDesktopWeb = Platform.OS === 'web' && width > 600;
   const desktopHeight = height > 0 ? Math.min(height - 48, 876) : 876;
 
-  useEffect(() => { getEvents().then(setEvents).catch(() => undefined); }, []);
+  useEffect(() => {
+    let active = true;
+    void getEvents().then(async (loadedEvents) => {
+      if (!active) return;
+      setEvents(loadedEvents);
+      const loadedOptions = await loadFilterOptions(loadedEvents);
+      if (active) setOptions(loadedOptions);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
-  const options = useMemo(() => ({
-    industries: [...new Set(events.flatMap((event) => event.industries ?? []))].sort().map((value) => ({ value, label: value })),
-    majors: [...new Set(events.flatMap((event) => event.majors ?? []))].sort().map((value) => ({ value, label: value })),
-    tags: [...new Set([...AVAILABLE_TAGS, ...events.flatMap((event) => event.tags ?? [])])].sort().map((value) => ({ value, label: value })),
-  }), [events]);
+  const trackSelection = (category: FilterCategory, value: string) => {
+    if (!value) return;
+    const option = options[category].find((item) => item.value === value);
+    if (option) void trackFilterSelected(category, option);
+  };
 
   const filteredCount = useMemo(() => {
     const isPastYear = timeWindow === 'pastYear';
@@ -96,10 +107,10 @@ export default function FiltersScreen() {
             <View style={styles.backButton} />
           </View>
           <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-            <FilterSection colors={colors} label="Industry" open={openSection === 'industry'} onToggle={() => setOpenSection((current) => current === 'industry' ? null : 'industry')} options={[{ value: '', label: 'All industries' }, ...options.industries]} selected={[selectedIndustry]} onSelect={(value) => { if (value) void trackFilterSelected('industry', value); setSelectedIndustry(value); setWasReset(false); setOpenSection(null); }} />
-            <FilterSection colors={colors} label="Major" open={openSection === 'major'} onToggle={() => setOpenSection((current) => current === 'major' ? null : 'major')} options={[{ value: '', label: 'All majors' }, ...options.majors]} selected={[selectedMajor]} onSelect={(value) => { if (value) void trackFilterSelected('major', value); setSelectedMajor(value); setWasReset(false); setOpenSection(null); }} />
-            <FilterSection colors={colors} label="Time" open={openSection === 'time'} onToggle={() => setOpenSection((current) => current === 'time' ? null : 'time')} options={TIME_OPTIONS} selected={[timeWindow]} onSelect={(value) => { if (value) void trackFilterSelected('time', value); setTimeWindow(value as TimeWindow); setWasReset(false); setOpenSection(null); }} />
-            <FilterSection colors={colors} label="Tags" open={openSection === 'tags'} onToggle={() => setOpenSection((current) => current === 'tags' ? null : 'tags')} multi options={[{ value: '', label: 'All tags' }, ...options.tags]} selected={selectedTags} onSelect={(value) => { if (value && !selectedTags.includes(value)) void trackFilterSelected('tags', value); setWasReset(false); setSelectedTags((current) => value ? current.includes(value) ? current.filter((tag) => tag !== value) : [...current, value] : []); }} />
+            <FilterSection colors={colors} label="Industry" open={openSection === 'industry'} onToggle={() => setOpenSection((current) => current === 'industry' ? null : 'industry')} options={options.industry} selected={[selectedIndustry]} onSelect={(value) => { trackSelection('industry', value); setSelectedIndustry(value); setWasReset(false); setOpenSection(null); }} />
+            <FilterSection colors={colors} label="Major" open={openSection === 'major'} onToggle={() => setOpenSection((current) => current === 'major' ? null : 'major')} options={options.major} selected={[selectedMajor]} onSelect={(value) => { trackSelection('major', value); setSelectedMajor(value); setWasReset(false); setOpenSection(null); }} />
+            <FilterSection colors={colors} label="Time" open={openSection === 'time'} onToggle={() => setOpenSection((current) => current === 'time' ? null : 'time')} options={options.time} selected={[timeWindow]} onSelect={(value) => { if (isTimeWindow(value)) { trackSelection('time', value); setTimeWindow(value); } setWasReset(false); setOpenSection(null); }} />
+            <FilterSection colors={colors} label="Tags" open={openSection === 'tags'} onToggle={() => setOpenSection((current) => current === 'tags' ? null : 'tags')} multi options={options.tags} selected={selectedTags} onSelect={(value) => { if (value && !selectedTags.includes(value)) trackSelection('tags', value); setWasReset(false); setSelectedTags((current) => value ? current.includes(value) ? current.filter((tag) => tag !== value) : [...current, value] : []); }} />
             <Pressable onPress={applyFilters} style={[styles.applyButton, { backgroundColor: colors.accent }]}>
               <Text style={styles.applyText}>View {filteredCount} {filteredCount === 1 ? 'event' : 'events'}</Text>
             </Pressable>

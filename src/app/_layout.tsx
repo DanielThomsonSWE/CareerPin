@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Platform, View } from 'react-native';
-import { Redirect, Stack, useSegments } from 'expo-router';
+import { ActivityIndicator, AppState, Platform, StyleSheet, View } from 'react-native';
+import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import { supabase } from '../services/supabase';
@@ -19,7 +19,6 @@ export default function RootLayout() {
 
 function RootContent() {
   const { colors, mode } = useAppTheme();
-  const segments = useSegments();
   const [authReady, setAuthReady] = useState(!supabase);
   const [hasSession, setHasSession] = useState(false);
 
@@ -55,18 +54,30 @@ function RootContent() {
     };
   }, []);
 
-  if (!authReady) {
-    return <View style={{ alignItems: 'center', backgroundColor: colors.background, flex: 1, justifyContent: 'center' }}><ActivityIndicator color={colors.accent} /></View>;
-  }
-
-  const isAuthRoute = segments[0] === 'login' || segments[0] === 'signup';
-  if (!hasSession && !isAuthRoute) return <Redirect href="/login" />;
-  if (hasSession && isAuthRoute) return <Redirect href="/" />;
-
   return (
     <>
       <StatusBar style={mode === 'light' ? 'dark' : 'light'} />
-      <Stack screenOptions={{ headerShown: false }} />
+      <View style={styles.root}>
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Protected guard={authReady && hasSession}>
+            <Stack.Screen name="index" />
+            <Stack.Screen name="add-event" />
+            <Stack.Screen name="contribute" />
+            <Stack.Screen name="filters" />
+            <Stack.Screen name="settings" />
+          </Stack.Protected>
+          <Stack.Protected guard={!authReady || !hasSession}>
+            <Stack.Screen name="login" />
+            <Stack.Screen name="signup" />
+          </Stack.Protected>
+        </Stack>
+        {!authReady ? <View style={[styles.loadingCover, { backgroundColor: colors.background }]}><ActivityIndicator color={colors.accent} /></View> : null}
+      </View>
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  loadingCover: { alignItems: 'center', bottom: 0, justifyContent: 'center', left: 0, position: 'absolute', right: 0, top: 0 },
+});
