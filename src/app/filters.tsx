@@ -10,6 +10,7 @@ import { AVAILABLE_TAGS, TIME_OPTIONS, TIME_WINDOWS, type TimeWindow } from '../
 import { useAppTheme } from '../utils/theme';
 import { useViewportLayout } from '../utils/useViewportLayout';
 import { getTagColors } from '../utils/tagColors';
+import { trackFilterSelected } from '../services/analyticsService';
 
 type Option = { value: string; label: string };
 
@@ -95,10 +96,10 @@ export default function FiltersScreen() {
             <View style={styles.backButton} />
           </View>
           <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-            <FilterSection colors={colors} label="Industry" open={openSection === 'industry'} onToggle={() => setOpenSection((current) => current === 'industry' ? null : 'industry')} options={[{ value: '', label: 'All industries' }, ...options.industries]} selected={[selectedIndustry]} onSelect={(value) => { setSelectedIndustry(value); setWasReset(false); setOpenSection(null); }} />
-            <FilterSection colors={colors} label="Major" open={openSection === 'major'} onToggle={() => setOpenSection((current) => current === 'major' ? null : 'major')} options={[{ value: '', label: 'All majors' }, ...options.majors]} selected={[selectedMajor]} onSelect={(value) => { setSelectedMajor(value); setWasReset(false); setOpenSection(null); }} />
-            <FilterSection colors={colors} label="Time" open={openSection === 'time'} onToggle={() => setOpenSection((current) => current === 'time' ? null : 'time')} options={TIME_OPTIONS} selected={[timeWindow]} onSelect={(value) => { setTimeWindow(value as TimeWindow); setWasReset(false); setOpenSection(null); }} />
-            <FilterSection colors={colors} label="Tags" open={openSection === 'tags'} onToggle={() => setOpenSection((current) => current === 'tags' ? null : 'tags')} multi options={[{ value: '', label: 'All tags' }, ...options.tags]} selected={selectedTags} onSelect={(value) => { setWasReset(false); setSelectedTags((current) => value ? current.includes(value) ? current.filter((tag) => tag !== value) : [...current, value] : []); }} />
+            <FilterSection colors={colors} label="Industry" open={openSection === 'industry'} onToggle={() => setOpenSection((current) => current === 'industry' ? null : 'industry')} options={[{ value: '', label: 'All industries' }, ...options.industries]} selected={[selectedIndustry]} onSelect={(value) => { if (value) void trackFilterSelected('industry', value); setSelectedIndustry(value); setWasReset(false); setOpenSection(null); }} />
+            <FilterSection colors={colors} label="Major" open={openSection === 'major'} onToggle={() => setOpenSection((current) => current === 'major' ? null : 'major')} options={[{ value: '', label: 'All majors' }, ...options.majors]} selected={[selectedMajor]} onSelect={(value) => { if (value) void trackFilterSelected('major', value); setSelectedMajor(value); setWasReset(false); setOpenSection(null); }} />
+            <FilterSection colors={colors} label="Time" open={openSection === 'time'} onToggle={() => setOpenSection((current) => current === 'time' ? null : 'time')} options={TIME_OPTIONS} selected={[timeWindow]} onSelect={(value) => { if (value) void trackFilterSelected('time', value); setTimeWindow(value as TimeWindow); setWasReset(false); setOpenSection(null); }} />
+            <FilterSection colors={colors} label="Tags" open={openSection === 'tags'} onToggle={() => setOpenSection((current) => current === 'tags' ? null : 'tags')} multi options={[{ value: '', label: 'All tags' }, ...options.tags]} selected={selectedTags} onSelect={(value) => { if (value && !selectedTags.includes(value)) void trackFilterSelected('tags', value); setWasReset(false); setSelectedTags((current) => value ? current.includes(value) ? current.filter((tag) => tag !== value) : [...current, value] : []); }} />
             <Pressable onPress={applyFilters} style={[styles.applyButton, { backgroundColor: colors.accent }]}>
               <Text style={styles.applyText}>View {filteredCount} {filteredCount === 1 ? 'event' : 'events'}</Text>
             </Pressable>

@@ -82,4 +82,4 @@ npx tsc --noEmit
 npx expo lint
 ```
 
-No authentication, Supabase, Handshake scraping, or CareerBuzz scraping is included yet.
+Email/password authentication uses Supabase. Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env` to enable account signup, login, and per-user event tracking. New accounts receive a `user` or `event_organizer` role from the signup checkbox; admins must be assigned separately through a trusted database operation.

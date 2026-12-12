@@ -1,8 +1,10 @@
 import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { Session } from '@supabase/supabase-js';
 
+import { supabase } from '../services/supabase';
 import { radii, spacing, typeScale } from '../utils/design';
 import { useAppTheme } from '../utils/theme';
 import { useViewportLayout } from '../utils/useViewportLayout';
@@ -12,7 +14,29 @@ export default function SettingsScreen() {
   const { height, width, onLayout } = useViewportLayout();
   const isDesktopWeb = Platform.OS === 'web' && width > 600;
   const desktopHeight = height > 0 ? Math.min(height - 48, 876) : 876;
+  const [session, setSession] = useState<Session | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
   const comingSoon = (label: string) => Alert.alert(label, 'This setting will be available in a future update.');
+
+  useEffect(() => {
+    if (!supabase) return;
+    void supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => setSession(nextSession));
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const signOut = async () => {
+    if (!supabase) return;
+    setSigningOut(true);
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) Alert.alert('Could not log out', error.message);
+    } catch (error) {
+      Alert.alert('Could not log out', error instanceof Error ? error.message : 'Please try again.');
+    } finally {
+      setSigningOut(false);
+    }
+  };
 
   return (
     <View onLayout={onLayout} style={[styles.root, { backgroundColor: isDesktopWeb ? colors.surfaceMuted : colors.background }, isDesktopWeb && styles.desktopRoot]}>
@@ -27,7 +51,17 @@ export default function SettingsScreen() {
           </View>
           <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
             <SettingsSection colors={colors} title="Account & Profile">
-              <SettingRow colors={colors} label="Profile" detail="Manage your student profile" onPress={() => comingSoon('Account & Profile')} />
+              {session ? (
+                <>
+                  <SettingRow colors={colors} label={session.user.email ?? 'Signed in'} detail="Your CareerPin account" onPress={() => comingSoon('Account & Profile')} />
+                  <SettingRow colors={colors} label={signingOut ? 'Logging out…' : 'Log out'} detail="Sign out of this account" onPress={() => void signOut()} />
+                </>
+              ) : (
+                <>
+                  <SettingRow colors={colors} label="Log in" detail="Already have a CareerPin account?" onPress={() => router.push('/login')} />
+                  <SettingRow colors={colors} label="Create account" detail="Sign up for CareerPin" onPress={() => router.push('/signup')} />
+                </>
+              )}
             </SettingsSection>
             <SettingsSection colors={colors} title="Notifications">
               <SettingRow colors={colors} label="Event reminders" detail="Recruiting event alerts" onPress={() => comingSoon('Notifications')} />
