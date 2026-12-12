@@ -5,11 +5,14 @@ import { StatusBar } from 'expo-status-bar';
 
 import { supabase } from '../services/supabase';
 import { ThemeProvider, useAppTheme } from '../utils/theme';
+import { ExperimentProvider } from '../utils/experiments';
 
 export default function RootLayout() {
   return (
     <ThemeProvider>
-      <RootContent />
+      <ExperimentProvider>
+        <RootContent />
+      </ExperimentProvider>
     </ThemeProvider>
   );
 }

@@ -5,6 +5,7 @@ import { Event } from '../types/event';
 import { radii, spacing, typeScale } from '../utils/design';
 import { useAppTheme } from '../utils/theme';
 import { getTagColors } from '../utils/tagColors';
+import { getHeadcount } from '../services/headcountService';
 
 type EventCardProps = {
   event: Event;
@@ -13,6 +14,7 @@ type EventCardProps = {
 
 export function EventCard({ event, onPress }: EventCardProps) {
   const { colors } = useAppTheme();
+  const headcount = getHeadcount(event);
 
   return (
     <Pressable
@@ -35,6 +37,7 @@ export function EventCard({ event, onPress }: EventCardProps) {
           <Text style={[styles.meta, { color: colors.textSecondary }]}>{formatTimeRange(event.startTime, event.endTime)}</Text>
           <Text style={[styles.location, { color: colors.textMuted }]} numberOfLines={1}>⌖ {event.locationName}</Text>
         </View>
+        <Text style={[styles.attendance, { color: colors.textMuted }]}>{headcount} attending{event.maxCapacity ? ` · ${event.maxCapacity} capacity` : ''}</Text>
         {event.tags?.length ? (
           <View style={styles.tagRow}>{event.tags.slice(0, 2).map((tag) => { const tagColors = getTagColors(tag); return <View key={tag} style={[styles.tag, { backgroundColor: tagColors.backgroundColor }]}><Text style={[styles.tagText, { color: tagColors.color }]}>{tag}</Text></View>; })}</View>
         ) : null}
@@ -112,6 +115,7 @@ const styles = StyleSheet.create({
   },
   metaRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
   meta: { fontSize: typeScale.bodySmall, fontWeight: '600' },
+  attendance: { fontSize: typeScale.caption, fontWeight: '700', marginTop: spacing.sm },
   location: {
     flex: 1,
     fontSize: typeScale.bodySmall,

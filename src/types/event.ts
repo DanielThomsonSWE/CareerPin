@@ -16,6 +16,8 @@ export type Event = {
   tags?: string[];
   industries?: string[];
   majors?: string[];
+  maxCapacity?: number;
+  initialHeadcount?: number;
   isVirtual: boolean;
 };
 
