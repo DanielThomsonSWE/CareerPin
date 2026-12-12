@@ -17,6 +17,7 @@ import CampusMap from '../components/CampusMap';
 import { EventCard } from '../components/EventCard';
 import { EventDetails } from '../components/EventDetails';
 import { getEvents } from '../services/eventService';
+import { trackFeatureEngagement } from '../services/analyticsService';
 import { getRoute, RouteSummary, TravelMode } from '../services/routingService';
 import { Event, hasValidCoordinates } from '../types/event';
 import { radii, spacing } from '../utils/design';
@@ -129,6 +130,7 @@ export default function HomeScreen() {
   const calculateEta = useCallback(async (travelMode: TravelMode) => {
     if (!selectedEvent || !hasValidCoordinates(selectedEvent)) return;
 
+    void trackFeatureEngagement('route_requested', { screen: 'event_details', eventId: selectedEvent.id, travelMode });
     setRouteLoading(true);
     setRouteError(null);
     try {
@@ -179,7 +181,7 @@ export default function HomeScreen() {
           onChangeText={setSearchText}
           onFocus={() => setSearchActive(true)}
           onBlur={() => setSearchActive(false)}
-          onSubmitEditing={Keyboard.dismiss}
+          onSubmitEditing={() => { void trackFeatureEngagement('search_submitted', { screen: viewMode, queryLength: searchText.trim().length }); Keyboard.dismiss(); }}
           placeholder="Search companies"
           placeholderTextColor={colors.textMuted}
           returnKeyType="search"
@@ -196,7 +198,7 @@ export default function HomeScreen() {
         <Pressable
           accessibilityLabel="Open account and settings"
           accessibilityRole="button"
-          onPress={() => router.push('/settings')}
+          onPress={() => { void trackFeatureEngagement('settings_opened', { screen: viewMode }); router.push('/settings'); }}
           style={({ pressed }) => [styles.accountButton, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && styles.pressed]}
         >
           <Text style={[styles.accountGear, { color: colors.text }]}>⚙︎</Text>
@@ -204,7 +206,7 @@ export default function HomeScreen() {
         <Pressable
           accessibilityLabel="Open filters"
           accessibilityRole="button"
-          onPress={() => router.push({ pathname: '/filters', params: { industry: selectedIndustry, major: selectedMajor, time: timeWindow, tags: selectedTags.join('|'), view: viewMode } })}
+          onPress={() => { void trackFeatureEngagement('filters_opened', { screen: viewMode }); router.push({ pathname: '/filters', params: { industry: selectedIndustry, major: selectedMajor, time: timeWindow, tags: selectedTags.join('|'), view: viewMode } }); }}
           style={({ pressed }) => [styles.filterAction, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && styles.pressed]}
         >
           <View accessibilityLabel="Filter" style={styles.filterIcon}>
@@ -292,18 +294,18 @@ export default function HomeScreen() {
         )}
       </View>
       <View style={[styles.bottomBar, { backgroundColor: colors.surface, borderTopColor: colors.divider }]}> 
-        <Pressable onPress={() => setViewMode('map')} style={({ pressed }) => [styles.bottomTab, viewMode === 'map' && { backgroundColor: colors.accentSoft }, pressed && styles.pressed]}>
+        <Pressable onPress={() => { void trackFeatureEngagement('tab_selected', { screen: 'map' }); setViewMode('map'); }} style={({ pressed }) => [styles.bottomTab, viewMode === 'map' && { backgroundColor: colors.accentSoft }, pressed && styles.pressed]}>
           <Text style={[styles.bottomTabIcon, { color: viewMode === 'map' ? colors.accent : colors.textMuted }]}>⌖</Text>
           <Text style={[styles.bottomTabText, { color: viewMode === 'map' ? colors.accent : colors.textMuted }]}>Map</Text>
         </Pressable>
-        <Pressable onPress={() => setViewMode('list')} style={({ pressed }) => [styles.bottomTab, viewMode === 'list' && { backgroundColor: colors.accentSoft }, pressed && styles.pressed]}>
+        <Pressable onPress={() => { void trackFeatureEngagement('tab_selected', { screen: 'events' }); setViewMode('list'); }} style={({ pressed }) => [styles.bottomTab, viewMode === 'list' && { backgroundColor: colors.accentSoft }, pressed && styles.pressed]}>
           <Text style={[styles.bottomTabIcon, { color: viewMode === 'list' ? colors.accent : colors.textMuted }]}>≡</Text>
           <Text style={[styles.bottomTabText, { color: viewMode === 'list' ? colors.accent : colors.textMuted }]}>Events <Text style={styles.bottomTabCount}>{visibleEvents.length}</Text></Text>
         </Pressable>
         <Pressable
           accessibilityLabel="Contribute an event"
           accessibilityRole="button"
-          onPress={() => router.push('/contribute')}
+          onPress={() => { void trackFeatureEngagement('tab_selected', { screen: 'contribute' }); router.push('/contribute'); }}
           style={({ pressed }) => [styles.bottomTab, pressed && styles.pressed]}
         >
           <Text style={[styles.bottomTabIcon, { color: colors.textMuted }]}>＋</Text>

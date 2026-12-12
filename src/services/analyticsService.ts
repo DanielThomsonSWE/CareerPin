@@ -1,6 +1,14 @@
 import { supabase } from './supabase';
 import type { FilterCategory, FilterOption } from './filterService';
 
+export type FeatureName =
+  | 'settings_opened'
+  | 'filters_opened'
+  | 'search_submitted'
+  | 'tab_selected'
+  | 'route_requested'
+  | 'contribute_role_selected';
+
 async function getCurrentUserId(): Promise<string | null> {
   if (!supabase) return null;
   const { data: { session }, error } = await supabase.auth.getSession();
@@ -63,5 +71,31 @@ export async function trackAttendance(eventId: string): Promise<void> {
     if (error) console.warn('Could not record event attendance:', error.message);
   } catch (error) {
     console.warn('Could not record event attendance:', error);
+  }
+}
+
+export async function trackFeatureEngagement(feature: FeatureName, metadata: Record<string, string | number> = {}): Promise<void> {
+  if (!supabase) return;
+
+  try {
+    const [userId, interactionTypeId] = await Promise.all([
+      getCurrentUserId(),
+      getInteractionTypeId('feature'),
+    ]);
+    if (!userId || !interactionTypeId) return;
+
+    const { error } = await supabase.from('interactions').insert({
+      interaction: `feature:${feature}`,
+      interaction_type_id: interactionTypeId,
+      event_id: typeof metadata.eventId === 'string' ? metadata.eventId : null,
+      screen: typeof metadata.screen === 'string' ? metadata.screen : null,
+      metadata,
+      user_id: userId,
+      created_at: new Date().toISOString(),
+    });
+
+    if (error) console.warn('Could not record feature engagement:', error.message);
+  } catch (error) {
+    console.warn('Could not record feature engagement:', error);
   }
 }

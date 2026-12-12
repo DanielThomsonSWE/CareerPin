@@ -5,13 +5,17 @@ import { router } from 'expo-router';
 import { radii, spacing, typeScale } from '../utils/design';
 import { useAppTheme } from '../utils/theme';
 import { useViewportLayout } from '../utils/useViewportLayout';
+import { trackFeatureEngagement } from '../services/analyticsService';
 
 export default function ContributeScreen() {
   const { colors } = useAppTheme();
   const { height, width, onLayout } = useViewportLayout();
   const isDesktopWeb = Platform.OS === 'web' && width > 600;
   const desktopHeight = height > 0 ? Math.min(height - 48, 876) : 876;
-  const openSubmissionForm = () => router.push('/add-event');
+  const openSubmissionForm = (role: string) => {
+    void trackFeatureEngagement('contribute_role_selected', { screen: 'contribute', role });
+    router.push('/add-event');
+  };
 
   return (
     <View onLayout={onLayout} style={[styles.root, { backgroundColor: isDesktopWeb ? colors.surfaceMuted : colors.background }, isDesktopWeb && styles.desktopRoot]}>
@@ -29,8 +33,8 @@ export default function ContributeScreen() {
             <Text style={[styles.title, { color: colors.text }]}>Add a company event for GT students.</Text>
             <Text style={[styles.body, { color: colors.textSecondary }]}>Club organizers and College of Computing staff can share company recruiting events with the Georgia Tech community.</Text>
             <View style={styles.roleList}>
-              <RoleCard colors={colors} icon="◇" title="Club organizers" detail="Share events hosted by your student organization." onPress={openSubmissionForm} />
-              <RoleCard colors={colors} icon="▦" title="College of Computing staff" detail="Publish verified recruiting opportunities for students." onPress={openSubmissionForm} />
+              <RoleCard colors={colors} icon="◇" title="Club organizers" detail="Share events hosted by your student organization." onPress={() => openSubmissionForm('club_organizer')} />
+              <RoleCard colors={colors} icon="▦" title="College of Computing staff" detail="Publish verified recruiting opportunities for students." onPress={() => openSubmissionForm('coc_staff')} />
             </View>
             <Text style={[styles.note, { color: colors.textMuted }]}>Submissions will be reviewed before appearing on the campus map.</Text>
           </ScrollView>
