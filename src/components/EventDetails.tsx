@@ -10,6 +10,7 @@ import { getCompanyLogo } from '../utils/companyLogos';
 import { getTagColors } from '../utils/tagColors';
 import { getHeadcount, incrementHeadcount } from '../services/headcountService';
 import { useAttendanceExperiment } from '../utils/experiments';
+import { trackAttendance } from '../services/analyticsService';
 
 type EventDetailsProps = {
   event: Event;
@@ -45,6 +46,7 @@ export function EventDetails({ event, onDismiss, onGetEta, onToggleNavigation, n
     setHeadcount(incrementHeadcount(event));
     setCheckedIn(true);
     setReminderScheduled(false);
+    void trackAttendance(event.id);
   };
 
   const handleRegister = () => {

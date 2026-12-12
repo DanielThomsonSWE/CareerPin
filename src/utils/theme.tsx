@@ -13,6 +13,7 @@ export const LIGHT_COLORS = {
   accent: '#0B5FFF',
   accentWarm: '#B3A369',
   accentSoft: '#EAF2FF',
+  danger: '#C2413A',
   dangerSoft: '#FFF1F0',
 };
 
@@ -28,6 +29,7 @@ export const DARK_COLORS = {
   accent: '#76A9FF',
   accentWarm: '#D7B967',
   accentSoft: '#1D3968',
+  danger: '#FF8A7A',
   dangerSoft: '#4C2528',
 };
 
