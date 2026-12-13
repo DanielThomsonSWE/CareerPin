@@ -56,7 +56,7 @@ function fallbackPosition(event: Event) {
   } as const;
 }
 
-function createMarkerContent(event: Event, selected: boolean) {
+function createMarkerContent(event: Event, selected: boolean, onSelect: (event: Event) => void) {
   const brandColor = getBrandColor(event.company);
   const size = selected ? 42 : 36;
   const wrapper = document.createElement('div');
@@ -66,6 +66,20 @@ function createMarkerContent(event: Event, selected: boolean) {
   wrapper.style.justifyContent = 'flex-start';
   wrapper.style.position = 'relative';
   wrapper.style.width = `${size}px`;
+  wrapper.style.cursor = 'pointer';
+  wrapper.setAttribute('aria-label', `${event.company}: ${event.title}`);
+  wrapper.setAttribute('role', 'button');
+  wrapper.tabIndex = 0;
+  wrapper.addEventListener('click', (clickEvent) => {
+    clickEvent.stopPropagation();
+    onSelect(event);
+  });
+  wrapper.addEventListener('keydown', (keyEvent) => {
+    if (keyEvent.key === 'Enter' || keyEvent.key === ' ') {
+      keyEvent.preventDefault();
+      onSelect(event);
+    }
+  });
 
   const circle = document.createElement('div');
   circle.style.alignItems = 'center';
@@ -154,12 +168,11 @@ export default function CampusMap({ events, selectedEvent, onSelect, routeCoordi
     markersRef.current.forEach((marker) => { marker.map = null; });
     markersRef.current = events.filter(hasValidCoordinates).map((event) => {
       const marker = new AdvancedMarkerElement({
-        content: createMarkerContent(event, selectedEvent?.id === event.id),
+        content: createMarkerContent(event, selectedEvent?.id === event.id, onSelect),
         map: mapRef.current,
         position: { lat: event.latitude, lng: event.longitude },
         title: event.company,
       });
-      marker.addListener('click', () => onSelect(event));
       return marker;
     });
 
