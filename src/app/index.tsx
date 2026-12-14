@@ -18,7 +18,7 @@ import { EventCard } from '../components/EventCard';
 import { EventDetails } from '../components/EventDetails';
 import { getEvents } from '../services/eventService';
 import { trackFeatureEngagement } from '../services/analyticsService';
-import { isCurrentUserAdmin } from '../services/userRoleService';
+import { hasEventOrganizerAccess } from '../services/userRoleService';
 import { getRoute, RouteSummary, TravelMode } from '../services/routingService';
 import { Event, hasValidCoordinates } from '../types/event';
 import { radii, spacing } from '../utils/design';
@@ -58,7 +58,7 @@ export default function HomeScreen() {
 
   useFocusEffect(useCallback(() => {
     let isMounted = true;
-    void isCurrentUserAdmin().then((result) => {
+    void hasEventOrganizerAccess().then((result) => {
       if (isMounted) setIsAdmin(result);
     });
     return () => { isMounted = false; };

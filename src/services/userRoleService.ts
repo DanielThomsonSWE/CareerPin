@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 
-export async function isCurrentUserAdmin(): Promise<boolean> {
+export async function hasEventOrganizerAccess(): Promise<boolean> {
   if (!supabase) return false;
 
   try {
@@ -13,7 +13,7 @@ export async function isCurrentUserAdmin(): Promise<boolean> {
       .eq('user_id', session.user.id)
       .maybeSingle();
 
-    return !error && data?.role === 'admin';
+    return !error && (data?.role === 'admin' || data?.role === 'event_organizer');
   } catch {
     return false;
   }
